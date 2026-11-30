@@ -1,6 +1,7 @@
 // Lets a signed-in team member replace the temporary password an organizer gave them.
 // Works without any email set up.
 import { useState } from 'react'
+import Backdrop from './Backdrop.jsx'
 import { supabase } from '../lib/backend.js'
 
 export default function ChangePasswordModal({ onClose }) {
@@ -22,7 +23,7 @@ export default function ChangePasswordModal({ onClose }) {
   }
 
   return (
-    <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <Backdrop onClose={onClose}>
       <form className="modal modal-narrow" onSubmit={submit}>
         <div className="modal-head">
           <h3>Change password</h3>
@@ -45,6 +46,6 @@ export default function ChangePasswordModal({ onClose }) {
                <button className="btn btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Save password'}</button></>}
         </div>
       </form>
-    </div>
+    </Backdrop>
   )
 }

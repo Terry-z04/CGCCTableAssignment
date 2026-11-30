@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import Backdrop from './Backdrop.jsx'
 import { useData, displayName } from '../lib/store.jsx'
 
 const EMPTY = {
@@ -30,7 +31,7 @@ export default function GuestModal({ guest, onClose }) {
   }
 
   return (
-    <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <Backdrop onClose={onClose}>
       <form className="modal" onSubmit={save}>
         <div className="modal-head">
           <h3>{isNew ? 'Add guest' : `Edit ${displayName(guest)}`}</h3>
@@ -78,6 +79,6 @@ export default function GuestModal({ guest, onClose }) {
           <button type="submit" className="btn btn-primary">{isNew ? 'Add guest' : 'Save'}</button>
         </div>
       </form>
-    </div>
+    </Backdrop>
   )
 }

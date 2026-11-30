@@ -7,7 +7,7 @@ function Card({ title, subtitle, children }) {
   return (
     <div className="login-wrap">
       <div className="login">
-        <div className="brand-mark">CGCC Chicago</div>
+        <img className="brand-logo lg" src="/cgcc-chicago-logo.png" alt="China General Chamber of Commerce-USA Chicago" />
         <h1>{title}</h1>
         {subtitle && <p className="muted">{subtitle}</p>}
         {children}

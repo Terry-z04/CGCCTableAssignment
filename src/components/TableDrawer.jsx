@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useClickOutside } from '../lib/useDismiss.js'
 import { useData, displayName, affLabel } from '../lib/store.jsx'
 import { startDrag, clearDrag, getDragIds } from '../lib/drag.js'
 
@@ -9,6 +10,10 @@ export default function TableDrawer({ tableId, onClose, onEditGuest, onDropIds }
   const [cap, setCap] = useState(table?.capacity ?? 12)
   const [notes, setNotes] = useState(table?.notes ?? '')
   const [over, setOver] = useState(false)
+  const ref = useRef(null)
+  // Click anywhere else (or Escape) closes the drawer. Clicking another table switches to it,
+  // and the guest list stays usable so people can be dragged into this table.
+  useClickOutside(ref, onClose, ['.tbl', '.panel'])
 
   useEffect(() => { setCap(table?.capacity ?? 12); setNotes(table?.notes ?? '') }, [table?.capacity, table?.notes, tableId])
 
@@ -17,7 +22,7 @@ export default function TableDrawer({ tableId, onClose, onEditGuest, onDropIds }
   const companies = [...new Set(list.map((g) => affLabel(g.affiliation)))]
 
   return (
-    <div className={`drawer ${over ? 'drawer-drop' : ''}`}
+    <div ref={ref} className={`drawer ${over ? 'drawer-drop' : ''}`}
       onDragOver={(e) => { if (getDragIds()) { e.preventDefault(); setOver(true) } }}
       onDragLeave={() => setOver(false)}
       onDrop={(e) => { e.preventDefault(); setOver(false); const ids = getDragIds(); clearDrag(); if (ids) onDropIds(tableId, ids) }}>

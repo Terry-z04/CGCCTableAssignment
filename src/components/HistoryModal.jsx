@@ -1,4 +1,5 @@
 // Version history: every import saves the seating first; people can also save a version by hand.
+import Backdrop from './Backdrop.jsx'
 // Restoring a version saves the current seating first, so a restore can be undone too.
 import { useEffect, useState } from 'react'
 import { backend } from '../lib/backend.js'
@@ -71,7 +72,7 @@ export default function HistoryModal({ onClose }) {
   }
 
   return (
-    <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <Backdrop onClose={onClose}>
       <div className="modal modal-wide history">
         <div className="modal-head">
           <h3>{preview ? `Restore “${preview.version.label}”?` : 'Version history'}</h3>
@@ -138,6 +139,6 @@ export default function HistoryModal({ onClose }) {
           </>
         )}
       </div>
-    </div>
+    </Backdrop>
   )
 }

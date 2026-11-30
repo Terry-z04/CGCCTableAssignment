@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import Backdrop from './Backdrop.jsx'
 import { backend } from '../lib/backend.js'
 import { useData, displayName, makeOccupancy, affLabel } from '../lib/store.jsx'
 import { pickSheet, parseGuestRows, findHeader } from '../lib/importParser.js'
@@ -247,7 +248,7 @@ export default function ImportModal({ batch: initialBatch, onClose }) {
   }, [initialBatch, records])
 
   return (
-    <div className="modal-backdrop">
+    <Backdrop onClose={onClose}>
       <div className="modal modal-wide">
         <div className="modal-head">
           <h3>{batch ? `Review import — ${batch.label}` : 'Import guest list'}</h3>
@@ -258,6 +259,6 @@ export default function ImportModal({ batch: initialBatch, onClose }) {
         {batch && !records && !err && <div className="modal-body">Loading…</div>}
         {batch && records && <ReviewStep batch={batch} records={records} onClose={onClose} />}
       </div>
-    </div>
+    </Backdrop>
   )
 }

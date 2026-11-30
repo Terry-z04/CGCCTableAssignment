@@ -28,7 +28,7 @@ function Shell({ session }) {
     <div className="app">
       <header className="topbar no-print">
         <div className="brand">
-          <span className="brand-mark sm">CGCC Chicago</span>
+          <img className="brand-logo" src="/cgcc-chicago-logo.png" alt="China General Chamber of Commerce-USA Chicago" />
           <div>
             <div className="brand-title">Gala Seating</div>
             <div className="brand-sub">Crystal Ballroom · Dec 8, 2026</div>
