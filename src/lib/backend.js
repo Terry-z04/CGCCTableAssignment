@@ -2,8 +2,13 @@
 // otherwise a browser-only demo store (nothing leaves the browser).
 import { createClient } from '@supabase/supabase-js'
 
-const url = import.meta.env.VITE_SUPABASE_URL
-const key = import.meta.env.VITE_SUPABASE_ANON_KEY
+// Accept the project URL however it was pasted: the "RESTful endpoint"
+// (https://ref.supabase.co/rest/v1/), a trailing slash or stray spaces would otherwise make
+// every sign-in fail with "Invalid path specified in request URL".
+const normalizeUrl = (u) =>
+  (u || '').trim().replace(/\/+(rest|auth|realtime|storage|functions)\/v1(\/.*)?$/i, '').replace(/\/+$/, '')
+const url = normalizeUrl(import.meta.env.VITE_SUPABASE_URL)
+const key = (import.meta.env.VITE_SUPABASE_ANON_KEY || '').trim()
 
 // Invite / password-reset links. Read them before the Supabase client consumes the URL.
 //  • token_hash link (recommended email template):  /?token_hash=…&type=invite|recovery
