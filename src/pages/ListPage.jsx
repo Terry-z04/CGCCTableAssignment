@@ -41,7 +41,7 @@ export default function ListPage({ onEditGuest }) {
     const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' })
     const a = document.createElement('a')
     a.href = URL.createObjectURL(blob)
-    a.download = `cgcc-gala-seating-${new Date().toISOString().slice(0, 10)}.csv`
+    a.download = `cgcc-chicago-gala-seating-${new Date().toISOString().slice(0, 10)}.csv`
     a.click()
     URL.revokeObjectURL(a.href)
   }

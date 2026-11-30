@@ -1,4 +1,4 @@
--- CGCC Gala table assignment — Supabase schema
+-- CGCC Chicago Gala table assignment — Supabase schema
 -- Run once in Supabase → SQL Editor (safe to re-run: it only creates what is missing).
 -- Then add your team's emails to public.team_members (see the end of the security section).
 

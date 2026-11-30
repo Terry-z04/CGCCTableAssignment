@@ -18,7 +18,7 @@ function Shell({ session }) {
     <div className="app">
       <header className="topbar no-print">
         <div className="brand">
-          <span className="brand-mark sm">CGCC</span>
+          <span className="brand-mark sm">CGCC Chicago</span>
           <div>
             <div className="brand-title">Gala Seating</div>
             <div className="brand-sub">Crystal Ballroom · Dec 8, 2026</div>

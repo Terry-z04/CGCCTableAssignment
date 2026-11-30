@@ -5,15 +5,30 @@ import { createClient } from '@supabase/supabase-js'
 const url = import.meta.env.VITE_SUPABASE_URL
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY
 
-// Invite / password-reset links arrive as #access_token=…&type=invite|recovery.
-// Read the type before the Supabase client consumes and clears the hash.
-export const authLinkType = (() => {
-  if (typeof window === 'undefined') return null
+// Invite / password-reset links. Read them before the Supabase client consumes the URL.
+//  • token_hash link (recommended email template):  /?token_hash=…&type=invite|recovery
+//    – nothing is used up until the person clicks "Continue", so email scanners that
+//      pre-open links (Outlook Safe Links, Defender…) can't burn the invite.
+//  • default Supabase link:                          /#access_token=…&type=invite|recovery
+//  • failed link:                                    /#error=access_denied&error_code=otp_expired…
+export const authLink = (() => {
+  const empty = { type: null, tokenHash: null, error: null }
+  if (typeof window === 'undefined') return empty
   const h = new URLSearchParams(window.location.hash.replace(/^#/, ''))
   const q = new URLSearchParams(window.location.search)
-  const t = h.get('type') || q.get('type')
-  return t === 'invite' || t === 'recovery' ? t : null
+  const t = q.get('type') || h.get('type')
+  const type = t === 'invite' || t === 'recovery' ? t : null
+  const tokenHash = q.get('token_hash')
+  const code = h.get('error_code') || q.get('error_code') || h.get('error') || q.get('error')
+  const error = code ? { code, description: (h.get('error_description') || q.get('error_description') || '').replace(/\+/g, ' ') } : null
+  return { type, tokenHash: tokenHash && type ? tokenHash : null, error }
 })()
+export const authLinkType = authLink.tokenHash ? null : authLink.type
+
+/** Remove auth tokens / errors from the address bar. */
+export function cleanAuthUrl() {
+  window.history.replaceState(null, '', window.location.pathname)
+}
 
 export const supabase = url && key ? createClient(url, key) : null
 // Browser-only demo store: local dev, or a build that explicitly sets VITE_DEMO_MODE=true.
@@ -112,7 +127,7 @@ const sb = {
 }
 
 // ───────────────────────────── Demo (browser only) ─────────────────────────────
-const LS_KEY = 'cgcc-seating-demo-v1'
+const LS_KEY = 'cgcc-chicago-seating-demo-v1'
 
 function defaultTables() {
   const t = []

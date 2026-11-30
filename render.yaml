@@ -1,7 +1,7 @@
 # Render Blueprint — free static site (global CDN, no server to sleep)
 services:
   - type: web
-    name: cgcc-table-assignment
+    name: cgcc-chicago-table-assignment
     runtime: static
     buildCommand: npm ci && npm run build
     staticPublishPath: ./dist

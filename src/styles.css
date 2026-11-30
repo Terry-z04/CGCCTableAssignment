@@ -38,8 +38,8 @@ main { flex: 1; min-height: 0; }
 /* Top bar */
 .topbar { display: flex; align-items: center; gap: 24px; padding: 10px 18px; background: var(--navy); color: #fff; }
 .brand { display: flex; align-items: center; gap: 10px; }
-.brand-mark { display: inline-grid; place-items: center; width: 54px; height: 54px; border-radius: 50%; background: var(--brand); color: #fff; font-weight: 800; letter-spacing: .5px; font-size: 13px; }
-.brand-mark.sm { width: 38px; height: 38px; font-size: 10px; }
+.brand-mark { display: inline-flex; align-items: center; align-self: flex-start; padding: 8px 14px; border-radius: 8px; white-space: nowrap; background: var(--brand); color: #fff; font-weight: 800; letter-spacing: .5px; font-size: 13px; }
+.brand-mark.sm { padding: 6px 10px; font-size: 12px; }
 .brand-title { font-weight: 700; font-size: 15px; }
 .brand-sub { font-size: 12px; opacity: .7; }
 .topbar nav { display: flex; gap: 4px; }
@@ -249,6 +249,7 @@ form.modal label { display: flex; flex-direction: column; gap: 4px; font-size: 1
 .login { background: #fff; padding: 32px; border-radius: 16px; width: min(380px, 100%); display: flex; flex-direction: column; gap: 12px; box-shadow: 0 20px 50px rgba(0,0,0,.3); }
 .login h1 { margin: 6px 0 0; font-size: 22px; }
 .login p { margin: 0; }
+.notice { background: var(--amber-soft); border: 1px solid #f1dc9a; color: #6b5200; padding: 10px 12px; border-radius: 8px; font-size: 13px; line-height: 1.4; }
 .login-form { display: flex; flex-direction: column; gap: 12px; }
 .link.center { align-self: center; font-size: 13px; }
 .login label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }

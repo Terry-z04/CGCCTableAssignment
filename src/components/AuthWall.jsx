@@ -1,13 +1,13 @@
 // Sign-in wall: nothing behind it renders (or loads data) until the person is signed in
 // AND their email is on the team allow-list (public.team_members).
 import { useEffect, useState } from 'react'
-import { supabase, isDemo, isMisconfigured, authLinkType, checkMembership } from '../lib/backend.js'
+import { supabase, isDemo, isMisconfigured, authLink, authLinkType, checkMembership, cleanAuthUrl } from '../lib/backend.js'
 
 function Card({ title, subtitle, children }) {
   return (
     <div className="login-wrap">
       <div className="login">
-        <div className="brand-mark">CGCC</div>
+        <div className="brand-mark">CGCC Chicago</div>
         <h1>{title}</h1>
         {subtitle && <p className="muted">{subtitle}</p>}
         {children}
@@ -16,13 +16,22 @@ function Card({ title, subtitle, children }) {
   )
 }
 
-const EVENT = 'Chicago Annual Gala · Crystal Ballroom · Dec 8, 2026'
+const EVENT = 'CGCC Chicago Annual Gala · Crystal Ballroom · Dec 8, 2026'
 
-function SignIn() {
+function linkErrorMessage(e) {
+  if (!e) return ''
+  if (e.code === 'otp_expired' || /expired|invalid/i.test(e.description)) {
+    return 'That invitation or reset link has expired or was already used. Email security filters sometimes open links before you do. Ask an organizer to resend your invite, or use "Forgot password?" below.'
+  }
+  return `That link didn't work (${e.description || e.code}). Ask an organizer to resend it.`
+}
+
+function SignIn({ linkError }) {
   const [mode, setMode] = useState('signin') // signin | forgot | sent
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [err, setErr] = useState('')
+  const [notice, setNotice] = useState(() => linkErrorMessage(linkError))
   const [busy, setBusy] = useState(false)
 
   const signIn = async (e) => {
@@ -62,12 +71,13 @@ function SignIn() {
   }
   return (
     <Card title="Gala Seating" subtitle={EVENT}>
+      {notice && <div className="notice" role="alert">{notice}</div>}
       <form onSubmit={signIn} className="login-form">
         <label>Email<input className="input" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus /></label>
         <label>Password<input className="input" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required /></label>
         {err && <p className="bad">{err}</p>}
         <button className="btn btn-primary" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
-        <button type="button" className="link center" onClick={() => { setErr(''); setMode('forgot') }}>Forgot password?</button>
+        <button type="button" className="link center" onClick={() => { setErr(''); setNotice(''); setMode('forgot') }}>Forgot password?</button>
       </form>
       <p className="muted small">Access is by invitation from the event organizers.</p>
     </Card>
@@ -101,10 +111,35 @@ function SetPassword({ kind, onDone }) {
   )
 }
 
+function AcceptLink({ type, tokenHash, onDone }) {
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState(null)
+  const go = async () => {
+    setBusy(true); setErr(null)
+    const { error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type })
+    setBusy(false)
+    cleanAuthUrl()
+    if (error) setErr({ code: error.code || 'otp_expired', description: error.message })
+    else onDone(type)
+  }
+  if (err) return <SignIn linkError={err} />
+  return (
+    <Card title={type === 'invite' ? "You're invited" : 'Reset your password'} subtitle={EVENT}>
+      <p>{type === 'invite' ? 'Join the CGCC Chicago gala seating team. Next you\'ll choose a password.' : 'Continue to choose a new password.'}</p>
+      <button className="btn btn-primary" onClick={go} disabled={busy}>{busy ? 'Checking link…' : type === 'invite' ? 'Accept invitation' : 'Continue'}</button>
+    </Card>
+  )
+}
+
 /** children: (session) => ReactNode */
 export default function AuthWall({ children }) {
   const [session, setSession] = useState(undefined)
   const [needsPassword, setNeedsPassword] = useState(authLinkType)
+  const [pendingLink, setPendingLink] = useState(authLink.tokenHash ? authLink : null)
+  const [linkError] = useState(() => {
+    if (authLink.error) cleanAuthUrl()
+    return authLink.error
+  })
   const [member, setMember] = useState(undefined) // undefined = checking, true/false, or Error
 
   useEffect(() => {
@@ -119,9 +154,7 @@ export default function AuthWall({ children }) {
 
   // Clean the token out of the address bar once the client has read it
   useEffect(() => {
-    if (session && window.location.hash.includes('access_token')) {
-      window.history.replaceState(null, '', window.location.pathname + window.location.search)
-    }
+    if (session && window.location.hash.includes('access_token')) cleanAuthUrl()
   }, [session])
 
   const userId = session?.user?.id
@@ -143,7 +176,11 @@ export default function AuthWall({ children }) {
     )
   }
   if (session === undefined) return <div className="loading">Loading…</div>
-  if (!session) return <SignIn />
+  if (pendingLink) {
+    return <AcceptLink type={pendingLink.type} tokenHash={pendingLink.tokenHash}
+      onDone={(t) => { setNeedsPassword(t); setPendingLink(null) }} />
+  }
+  if (!session) return <SignIn linkError={linkError} />
   if (needsPassword) return <SetPassword kind={needsPassword} onDone={() => setNeedsPassword(null)} />
   if (member === undefined) return <div className="loading">Checking access…</div>
   if (member !== true) {
