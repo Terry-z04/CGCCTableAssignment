@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.DS_Store
+*.log
+
+# secrets — never commit
+.env
+.env.*
+!.env.example
+
+# guest data (names, emails, phones) — never commit to this public repo
+supabase/imports/
+*.xlsx
+*.xls
+*.csv

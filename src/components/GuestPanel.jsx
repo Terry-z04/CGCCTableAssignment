@@ -1,0 +1,153 @@
+import { useMemo, useState } from 'react'
+import { useData, displayName, affKey, affLabel } from '../lib/store.jsx'
+import { startDrag, clearDrag } from '../lib/drag.js'
+
+export default function GuestPanel({ onAddGuest, onEditGuest, onAssign }) {
+  const { guests, tables, stats } = useData()
+  const [q, setQ] = useState('')
+  const [filter, setFilter] = useState('all') // all | unseated | seated
+  const [category, setCategory] = useState('')
+  const [selected, setSelected] = useState(() => new Set())
+  const [collapsed, setCollapsed] = useState(() => new Set())
+  const [target, setTarget] = useState('')
+
+  const categories = useMemo(
+    () => [...new Set(guests.map((g) => g.category).filter(Boolean))].sort(),
+    [guests],
+  )
+
+  const groups = useMemo(() => {
+    const needle = q.trim().toLowerCase()
+    const m = new Map()
+    for (const g of guests) {
+      if (filter === 'unseated' && g.table_id) continue
+      if (filter === 'seated' && !g.table_id) continue
+      if (category && g.category !== category) continue
+      if (needle) {
+        const hay = [g.first_name, g.last_name, g.chinese_name, g.affiliation, g.email, g.table_id].join(' ').toLowerCase()
+        if (!hay.includes(needle)) continue
+      }
+      const k = affKey(g.affiliation)
+      if (!m.has(k)) m.set(k, { key: k, label: affLabel(g.affiliation), items: [] })
+      m.get(k).items.push(g)
+    }
+    const arr = [...m.values()]
+    for (const grp of arr) grp.items.sort((a, b) => displayName(a).localeCompare(displayName(b)))
+    // companies with someone still unseated first, then A–Z
+    const hasUnseated = (grp) => (grp.items.some((g) => !g.table_id) ? 0 : 1)
+    arr.sort((a, b) => hasUnseated(a) - hasUnseated(b) || a.label.localeCompare(b.label))
+    return arr
+  }, [guests, q, filter, category])
+
+  const toggle = (id) => setSelected((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n })
+  const toggleGroup = (grp) => setSelected((s) => {
+    const n = new Set(s)
+    const all = grp.items.every((g) => n.has(g.id))
+    grp.items.forEach((g) => (all ? n.delete(g.id) : n.add(g.id)))
+    return n
+  })
+  const toggleCollapse = (k) => setCollapsed((s) => { const n = new Set(s); n.has(k) ? n.delete(k) : n.add(k); return n })
+  const visibleIds = groups.flatMap((g) => g.items.map((x) => x.id))
+  const allCollapsed = groups.length > 0 && groups.every((g) => collapsed.has(g.key))
+
+  const dragIdsFor = (g) => (selected.has(g.id) ? [...selected] : [g.id])
+
+  const doAssign = async (tableId) => {
+    const ids = [...selected]
+    const ok = await onAssign(ids, tableId)
+    if (ok !== false) { setSelected(new Set()); setTarget('') }
+  }
+
+  return (
+    <aside className="panel">
+      <div className="panel-head">
+        <div className="panel-title">
+          <h2>Guests</h2>
+          <button className="btn btn-primary btn-sm" onClick={onAddGuest}>+ Add guest</button>
+        </div>
+        <div className="panel-stats">
+          <span><b>{guests.length}</b> total</span>
+          <span><b>{stats.seated}</b> seated</span>
+          <span className={stats.unseated ? 'warn' : ''}><b>{stats.unseated}</b> unseated</span>
+        </div>
+        <input className="input" placeholder="Search name, company, table…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <div className="seg">
+          {[['unseated', 'Unseated'], ['seated', 'Seated'], ['all', 'All']].map(([k, l]) => (
+            <button key={k} className={filter === k ? 'on' : ''} onClick={() => setFilter(k)}>{l}</button>
+          ))}
+        </div>
+        <div className="row-between">
+          <select className="input input-sm" value={category} onChange={(e) => setCategory(e.target.value)}>
+            <option value="">All categories</option>
+            {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+          </select>
+          <button className="link" onClick={() => setCollapsed(allCollapsed ? new Set() : new Set(groups.map((g) => g.key)))}>
+            {allCollapsed ? 'Expand all' : 'Collapse all'}
+          </button>
+        </div>
+        <p className="hint">Drag a person or a whole company onto a table. Tick boxes to move several at once.</p>
+      </div>
+
+      <div className="panel-list">
+        {groups.length === 0 && (
+          <div className="empty">{guests.length ? (filter === 'unseated' ? 'Everyone is seated' : 'No matches') : 'No guests yet — import the RSVP sheet or add a guest.'}</div>
+        )}
+        {groups.map((grp) => {
+          const allSel = grp.items.every((g) => selected.has(g.id))
+          const someSel = !allSel && grp.items.some((g) => selected.has(g.id))
+          const unseated = grp.items.filter((g) => !g.table_id).length
+          const isCollapsed = collapsed.has(grp.key)
+          return (
+            <div key={grp.key} className="group">
+              <div className="group-head" draggable
+                onDragStart={(e) => startDrag(e, grp.items.map((g) => g.id), `${grp.label} · ${grp.items.length}`)}
+                onDragEnd={clearDrag} title="Drag the whole group onto a table">
+                <span className="grip" aria-hidden>⋮⋮</span>
+                <input type="checkbox" checked={allSel} ref={(el) => el && (el.indeterminate = someSel)} onChange={() => toggleGroup(grp)} aria-label={`Select ${grp.label}`} />
+                <button className="group-name" onClick={() => toggleCollapse(grp.key)}>
+                  <span className={`caret ${isCollapsed ? '' : 'open'}`}>▸</span>
+                  {grp.label}
+                </button>
+                <span className="badge">{grp.items.length}{filter === 'all' && unseated ? ` · ${unseated} unseated` : ''}</span>
+              </div>
+              {!isCollapsed && grp.items.map((g) => (
+                <div key={g.id} className={`guest ${selected.has(g.id) ? 'sel' : ''}`} draggable
+                  onDragStart={(e) => { const ids = dragIdsFor(g); startDrag(e, ids, ids.length > 1 ? `${ids.length} guests` : displayName(g)) }}
+                  onDragEnd={(e) => { clearDrag(); if (e.dataTransfer.dropEffect !== 'none' && selected.has(g.id)) setSelected(new Set()) }}>
+                  <input type="checkbox" checked={selected.has(g.id)} onChange={() => toggle(g.id)} aria-label={`Select ${displayName(g)}`} />
+                  <button className="guest-name" onClick={() => onEditGuest(g)} title="Edit guest">
+                    <span className={!g.first_name && !g.last_name ? 'tbd' : ''}>{displayName(g)}</span>
+                    {g.chinese_name && <span className="cn">{g.chinese_name}</span>}
+                    {g.pending && <span className="pill pill-pending" title="Pending confirmation">pending</span>}
+                  </button>
+                  {g.table_id ? <span className="chip">{g.table_id}</span> : <span className="chip chip-none">—</span>}
+                </div>
+              ))}
+            </div>
+          )
+        })}
+      </div>
+
+      {selected.size > 0 && (
+        <div className="selbar">
+          <div className="selbar-top">
+            <b>{selected.size} selected</b>
+            <button className="link" onClick={() => setSelected(new Set(visibleIds))}>Select all shown</button>
+            <button className="link" onClick={() => setSelected(new Set())}>Clear</button>
+          </div>
+          <div className="selbar-actions">
+            <select className="input input-sm" value={target} onChange={(e) => setTarget(e.target.value)}>
+              <option value="">Move to table…</option>
+              {tables.map((t) => {
+                const left = t.capacity - (stats.byTable.get(t.id)?.length || 0)
+                return <option key={t.id} value={t.id}>{t.id} — {left} left</option>
+              })}
+            </select>
+            <button className="btn btn-primary btn-sm" disabled={!target} onClick={() => doAssign(target)}>Assign</button>
+            <button className="btn btn-sm" onClick={() => doAssign(null)}>Unseat</button>
+          </div>
+        </div>
+      )}
+    </aside>
+  )
+}

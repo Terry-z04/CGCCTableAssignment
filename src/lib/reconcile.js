@@ -1,0 +1,96 @@
+// Compare an incoming guest list (import batch) with what is in the app.
+import { affKey } from './store.jsx'
+
+export const FIELD_LABELS = {
+  first_name: 'First name',
+  last_name: 'Last name',
+  chinese_name: 'Chinese name',
+  affiliation: 'Affiliation',
+  job_title: 'Job title',
+  email: 'Email',
+  phone: 'Phone',
+  category: 'Category',
+  pending: 'Pending confirmation',
+  table_id: 'Table',
+}
+const TEXT_FIELDS = ['first_name', 'last_name', 'chinese_name', 'affiliation', 'job_title', 'email', 'phone', 'category']
+
+const nameKey = (r) => [r.first_name, r.last_name].filter(Boolean).join(' ').toLowerCase().replace(/\s+/g, ' ').trim()
+const emailKey = (s) => (s || '').toLowerCase().split(/[,;\s]+/).filter(Boolean)[0] || ''
+const same = (a, b) => (a ?? '').toString().trim().toLowerCase() === (b ?? '').toString().trim().toLowerCase()
+
+function index(guests, keyFn) {
+  const m = new Map()
+  for (const g of guests) {
+    const k = keyFn(g)
+    if (!k) continue
+    if (!m.has(k)) m.set(k, [])
+    m.get(k).push(g)
+  }
+  return m
+}
+
+/**
+ * Returns { added, changed, unchanged, missing }
+ *  added:   incoming rows with no match in the app
+ *  changed: [{ guest, rec, diffs: [{field, app, file, defaultChoice}] }]
+ *  missing: app guests (from earlier imports) that are not in this file
+ */
+export function reconcile(records, guests) {
+  const used = new Set()
+  const byName = index(guests, nameKey)
+  const byEmail = index(guests, (g) => emailKey(g.email))
+  const bySlot = index(guests, (g) => (g.source_ref ? `${g.source_ref}|${affKey(g.affiliation)}` : ''))
+  const free = (list) => (list || []).filter((g) => !used.has(g.id))
+
+  const added = []
+  const changed = []
+  let unchanged = 0
+
+  for (const rec of records) {
+    const nk = nameKey(rec)
+    const slot = rec.source_ref ? `${rec.source_ref}|${affKey(rec.affiliation)}` : ''
+    let match = null
+    if (nk) {
+      let c = free(byName.get(nk))
+      if (c.length > 1) c = c.filter((g) => affKey(g.affiliation) === affKey(rec.affiliation)).concat(c)
+      match = c[0] || null
+      // A named row may fill a "TBD" placeholder seat (same email, or same sheet slot + company)
+      if (!match && emailKey(rec.email)) match = free(byEmail.get(emailKey(rec.email))).find((g) => !nameKey(g)) || null
+      if (!match && slot) match = free(bySlot.get(slot)).find((g) => !nameKey(g)) || null
+    } else if (slot) {
+      match = free(bySlot.get(slot))[0] || null
+    }
+
+    if (!match) { added.push(rec); continue }
+    used.add(match.id)
+
+    const diffs = []
+    for (const f of TEXT_FIELDS) {
+      if (!rec[f]) continue // blank in the file never wipes app data
+      if (!same(rec[f], match[f])) diffs.push({ field: f, app: match[f] ?? '', file: rec[f], defaultChoice: 'file' })
+    }
+    if (!!rec.pending !== !!match.pending) {
+      diffs.push({ field: 'pending', app: !!match.pending, file: !!rec.pending, defaultChoice: 'file' })
+    }
+    if (rec.table_id && rec.table_id !== match.table_id) {
+      diffs.push({
+        field: 'table_id',
+        app: match.table_id || '',
+        file: rec.table_id,
+        fileSeat: rec.seat,
+        // Seats already set in the app win by default; unseated guests take the sheet's table
+        defaultChoice: match.table_id ? 'app' : 'file',
+      })
+    }
+    if (diffs.length) changed.push({ guest: match, rec, diffs })
+    else unchanged++
+  }
+
+  // Real data changes first, seat-only differences (usually moves made in the app) last
+  const seatOnly = (c) => c.diffs.every((d) => d.field === 'table_id')
+  changed.sort((a, b) => seatOnly(a) - seatOnly(b))
+
+  const missing = guests.filter((g) => !used.has(g.id) && g.source === 'import')
+  return { added, changed, unchanged, missing }
+}

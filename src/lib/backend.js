@@ -1,0 +1,174 @@
+// Data access. Uses Supabase when VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY are set,
+// otherwise a browser-only demo store (nothing leaves the browser).
+import { createClient } from '@supabase/supabase-js'
+
+const url = import.meta.env.VITE_SUPABASE_URL
+const key = import.meta.env.VITE_SUPABASE_ANON_KEY
+
+export const supabase = url && key ? createClient(url, key) : null
+export const isDemo = !supabase
+
+const GUEST_COLS = [
+  'first_name', 'last_name', 'chinese_name', 'affiliation', 'job_title', 'email', 'phone',
+  'category', 'pending', 'vip_cocktail', 'members_meeting', 'table_id', 'seat', 'source', 'source_ref', 'notes',
+]
+
+export function pickGuestFields(obj) {
+  const out = {}
+  for (const k of GUEST_COLS) if (obj[k] !== undefined) out[k] = obj[k] === '' ? null : obj[k]
+  if (out.affiliation === null) out.affiliation = ''
+  return out
+}
+
+// ───────────────────────────── Supabase ─────────────────────────────
+const sb = {
+  async load() {
+    const [t, g, b] = await Promise.all([
+      supabase.from('event_tables').select('*'),
+      supabase.from('guests').select('*').limit(5000),
+      supabase.from('import_batches').select('*').eq('status', 'pending').order('created_at', { ascending: false }),
+    ])
+    for (const r of [t, g, b]) if (r.error) throw r.error
+    return { tables: t.data, guests: g.data, batches: b.data }
+  },
+  async updateGuests(patches) {
+    const results = await Promise.all(
+      patches.map(({ id, ...rest }) => supabase.from('guests').update(pickGuestFields(rest)).eq('id', id)),
+    )
+    const err = results.find((r) => r.error)
+    if (err) throw err.error
+  },
+  async insertGuests(records) {
+    if (!records.length) return []
+    const { data, error } = await supabase.from('guests').insert(records.map(pickGuestFields)).select('*')
+    if (error) throw error
+    return data
+  },
+  async deleteGuests(ids) {
+    if (!ids.length) return
+    const { error } = await supabase.from('guests').delete().in('id', ids)
+    if (error) throw error
+  },
+  async updateTable(id, patch) {
+    const { error } = await supabase.from('event_tables').update(patch).eq('id', id)
+    if (error) throw error
+  },
+  async createBatch(label, source, records) {
+    const { data: batch, error } = await supabase
+      .from('import_batches')
+      .insert({ label, source, row_count: records.length })
+      .select('*')
+      .single()
+    if (error) throw error
+    const rows = records.map((r, i) => ({ batch_id: batch.id, row_num: r.row_num ?? i + 1, data: r }))
+    for (let i = 0; i < rows.length; i += 500) {
+      const { error: e2 } = await supabase.from('import_rows').insert(rows.slice(i, i + 500))
+      if (e2) throw e2
+    }
+    return batch
+  },
+  async getBatchRows(batchId) {
+    const { data, error } = await supabase
+      .from('import_rows').select('data,row_num').eq('batch_id', batchId).order('row_num').limit(5000)
+    if (error) throw error
+    return data.map((r) => r.data)
+  },
+  async resolveBatch(id, status, summary) {
+    const { error } = await supabase
+      .from('import_batches')
+      .update({ status, summary, resolved_at: new Date().toISOString() })
+      .eq('id', id)
+    if (error) throw error
+  },
+  subscribe(onChange) {
+    const ch = supabase
+      .channel('seating')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'guests' }, onChange)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'event_tables' }, onChange)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'import_batches' }, onChange)
+      .subscribe()
+    return () => supabase.removeChannel(ch)
+  },
+}
+
+// ───────────────────────────── Demo (browser only) ─────────────────────────────
+const LS_KEY = 'cgcc-seating-demo-v1'
+
+function defaultTables() {
+  const t = []
+  for (let n = 1; n <= 46; n++) {
+    const id = n <= 14 ? `P${n}` : String(n)
+    t.push({ id, label: id, number: n, kind: 'round', capacity: 12, is_premium: n <= 14, notes: null })
+  }
+  t.push({ id: 'L1', label: 'Long Table 1', number: null, kind: 'long', capacity: 20, is_premium: false, notes: null })
+  t.push({ id: 'L2', label: 'Long Table 2', number: null, kind: 'long', capacity: 20, is_premium: false, notes: null })
+  return t
+}
+
+function readLocal() {
+  try {
+    const raw = localStorage.getItem(LS_KEY)
+    if (raw) return JSON.parse(raw)
+  } catch { /* ignore */ }
+  return { tables: defaultTables(), guests: [], batches: [], rows: {} }
+}
+function writeLocal(db) {
+  try { localStorage.setItem(LS_KEY, JSON.stringify(db)) } catch { /* ignore */ }
+}
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2))
+
+const local = {
+  async load() {
+    const db = readLocal()
+    return { tables: db.tables, guests: db.guests, batches: db.batches.filter((b) => b.status === 'pending') }
+  },
+  async updateGuests(patches) {
+    const db = readLocal()
+    const byId = new Map(patches.map((p) => [p.id, p]))
+    db.guests = db.guests.map((g) => (byId.has(g.id) ? { ...g, ...pickGuestFields(byId.get(g.id)), updated_at: new Date().toISOString() } : g))
+    writeLocal(db)
+  },
+  async insertGuests(records) {
+    const db = readLocal()
+    const now = new Date().toISOString()
+    const rows = records.map((r) => ({ id: uid(), created_at: now, updated_at: now, ...pickGuestFields(r) }))
+    db.guests.push(...rows)
+    writeLocal(db)
+    return rows
+  },
+  async deleteGuests(ids) {
+    const db = readLocal()
+    const s = new Set(ids)
+    db.guests = db.guests.filter((g) => !s.has(g.id))
+    writeLocal(db)
+  },
+  async updateTable(id, patch) {
+    const db = readLocal()
+    db.tables = db.tables.map((t) => (t.id === id ? { ...t, ...patch } : t))
+    writeLocal(db)
+  },
+  async createBatch(label, source, records) {
+    const db = readLocal()
+    const batch = { id: uid(), label, source, status: 'pending', row_count: records.length, created_at: new Date().toISOString() }
+    db.batches.unshift(batch)
+    db.rows[batch.id] = records
+    writeLocal(db)
+    return batch
+  },
+  async getBatchRows(batchId) {
+    return readLocal().rows[batchId] || []
+  },
+  async resolveBatch(id, status, summary) {
+    const db = readLocal()
+    db.batches = db.batches.map((b) => (b.id === id ? { ...b, status, summary } : b))
+    delete db.rows[id]
+    writeLocal(db)
+  },
+  subscribe(onChange) {
+    const h = (e) => { if (e.key === LS_KEY) onChange() }
+    window.addEventListener('storage', h)
+    return () => window.removeEventListener('storage', h)
+  },
+}
+
+export const backend = supabase ? sb : local

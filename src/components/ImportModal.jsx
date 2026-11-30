@@ -1,0 +1,261 @@
+import { useEffect, useMemo, useState } from 'react'
+import { backend } from '../lib/backend.js'
+import { useData, displayName, makeOccupancy, affLabel } from '../lib/store.jsx'
+import { readWorkbook } from '../lib/readFile.js'
+import { pickSheet, parseGuestRows, findHeader } from '../lib/importParser.js'
+import { reconcile, FIELD_LABELS } from '../lib/reconcile.js'
+
+const fmt = (field, v) => {
+  if (field === 'pending') return v ? 'Yes' : 'No'
+  if (v === null || v === undefined || v === '') return '—'
+  return String(v)
+}
+const recName = (r) => [r.first_name, r.last_name].filter(Boolean).join(' ') || 'TBD'
+
+/* ───────── Step 1: choose a file and stage it ───────── */
+function UploadStep({ onStaged, onClose }) {
+  const [sheets, setSheets] = useState(null)
+  const [sheetName, setSheetName] = useState('')
+  const [fileName, setFileName] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+
+  const parsed = useMemo(() => {
+    const s = sheets?.find((x) => x.sheet === sheetName)
+    return s ? parseGuestRows(s.data) : null
+  }, [sheets, sheetName])
+
+  const onFile = async (e) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    setErr(''); setFileName(file.name)
+    try {
+      const wb = await readWorkbook(file)
+      setSheets(wb)
+      setSheetName((pickSheet(wb) || wb[0]).sheet)
+    } catch (ex) { setErr('Could not read that file: ' + ex.message) }
+  }
+
+  const stage = async () => {
+    setBusy(true)
+    try {
+      const batch = await backend.createBatch(`${fileName} · ${sheetName}`, fileName, parsed.records)
+      onStaged(batch, parsed.records)
+    } catch (ex) { setErr(ex.message) } finally { setBusy(false) }
+  }
+
+  return (
+    <>
+      <div className="modal-body">
+        <p>Upload the RSVP list as <b>.xlsx</b> or <b>.csv</b> (Google Sheets → File → Download). Nothing changes until you review the differences on the next screen.</p>
+        <input type="file" accept=".xlsx,.csv" onChange={onFile} />
+        {sheets && sheets.length > 1 && (
+          <label className="field-inline">Sheet
+            <select className="input input-sm" value={sheetName} onChange={(e) => setSheetName(e.target.value)}>
+              {sheets.map((s) => <option key={s.sheet} value={s.sheet} disabled={!findHeader(s.data)}>{s.sheet}{!findHeader(s.data) ? ' (no guest columns)' : ''}</option>)}
+            </select>
+          </label>
+        )}
+        {parsed && (parsed.headerFound
+          ? <p className="ok">Found <b>{parsed.records.length}</b> guests in “{sheetName}” ({parsed.records.filter((r) => r.table_id).length} with a table).</p>
+          : <p className="bad">This sheet has no “First Name” / “Company Name” header row.</p>)}
+        {err && <p className="bad">{err}</p>}
+      </div>
+      <div className="modal-foot">
+        <span className="grow" />
+        <button className="btn" onClick={onClose}>Cancel</button>
+        <button className="btn btn-primary" disabled={!parsed?.records.length || busy} onClick={stage}>{busy ? 'Staging…' : 'Review differences →'}</button>
+      </div>
+    </>
+  )
+}
+
+/* ───────── Step 2: review discrepancies ───────── */
+function ReviewStep({ batch, records, onClose }) {
+  const { guests, tables, run } = useData()
+  // Frozen when the pop-up opens so live updates don't reshuffle the rows being reviewed
+  const [result] = useState(() => reconcile(records, guests))
+  const [addSel, setAddSel] = useState(() => new Set(result.added.map((_, i) => i)))
+  const [choices, setChoices] = useState(() => {
+    const c = {}
+    result.changed.forEach((ch, i) => ch.diffs.forEach((d) => { c[`${i}:${d.field}`] = d.defaultChoice }))
+    return c
+  })
+  const [removeSel, setRemoveSel] = useState(() => new Set())
+  const [tab, setTab] = useState(result.changed.length ? 'changed' : 'added')
+  const [busy, setBusy] = useState(false)
+  const [showMissing, setShowMissing] = useState(false)
+
+  const setAll = (val) => setChoices((c) => Object.fromEntries(Object.keys(c).map((k) => [k, val])))
+  const setAllTable = (val) => setChoices((c) => Object.fromEntries(Object.entries(c).map(([k, v]) => [k, k.endsWith(':table_id') ? val : v])))
+  const overrideCount = Object.values(choices).filter((v) => v === 'file').length
+
+  const apply = async () => {
+    setBusy(true)
+    const occ = makeOccupancy(guests, tables)
+    // free seats of guests being removed first
+    for (const id of removeSel) occ.place(id, null)
+    const patches = []
+    result.changed.forEach((ch, i) => {
+      const patch = { id: ch.guest.id }
+      for (const d of ch.diffs) {
+        if (choices[`${i}:${d.field}`] !== 'file') continue
+        if (d.field === 'table_id') Object.assign(patch, occ.place(ch.guest.id, d.file, d.fileSeat))
+        else patch[d.field] = d.file
+      }
+      if (Object.keys(patch).length > 1) patches.push(patch)
+    })
+    const inserts = result.added.filter((_, i) => addSel.has(i)).map((r, i) => {
+      const place = r.table_id ? occ.place(`__new${i}`, r.table_id, r.seat) : { table_id: null, seat: null }
+      const { row_num, ...rest } = r
+      return { ...rest, ...place, source: 'import' }
+    })
+    await run(async () => {
+      await backend.deleteGuests([...removeSel])
+      await backend.updateGuests(patches)
+      await backend.insertGuests(inserts)
+      await backend.resolveBatch(batch.id, 'applied', {
+        added: inserts.length, updated: patches.length, removed: removeSel.size, unchanged: result.unchanged,
+      })
+    })
+    setBusy(false)
+    onClose()
+  }
+
+  const dismiss = async () => {
+    await run(() => backend.resolveBatch(batch.id, 'dismissed', null))
+    onClose()
+  }
+
+  return (
+    <>
+      <div className="review-summary">
+        <button className={tab === 'changed' ? 'on' : ''} onClick={() => setTab('changed')}><b>{result.changed.length}</b> with differences</button>
+        <button className={tab === 'added' ? 'on' : ''} onClick={() => setTab('added')}><b>{result.added.length}</b> new</button>
+        <button className={tab === 'missing' ? 'on' : ''} onClick={() => setTab('missing')}><b>{result.missing.length}</b> not in file</button>
+        <span className="muted"><b>{result.unchanged}</b> identical</span>
+      </div>
+
+      <div className="modal-body review-body">
+        {tab === 'changed' && (
+          <>
+            <div className="row-between sticky-bar">
+              <span className="muted">For each difference choose what to keep. Seats already set in the app are kept by default.</span>
+              <span className="btn-group">
+                <button className="btn btn-sm" onClick={() => setAll('app')}>Keep all app</button>
+                <button className="btn btn-sm" onClick={() => setAll('file')}>Use all file</button>
+                <button className="btn btn-sm" onClick={() => setAllTable('app')}>Keep all seats</button>
+              </span>
+            </div>
+            {result.changed.length === 0 && <div className="empty">No conflicts with what is already in the app.</div>}
+            {result.changed.map((ch, i) => (
+              <div key={ch.guest.id} className="diff-card">
+                <div className="diff-title">
+                  <b>{displayName(ch.guest) === 'TBD' ? `TBD → ${recName(ch.rec)}` : displayName(ch.guest)}</b>
+                  <span className="muted"> · {affLabel(ch.guest.affiliation)}</span>
+                </div>
+                <table className="diff-table">
+                  <thead><tr><th>Field</th><th>In app</th><th>In file</th></tr></thead>
+                  <tbody>
+                    {ch.diffs.map((d) => {
+                      const k = `${i}:${d.field}`
+                      return (
+                        <tr key={d.field}>
+                          <td>{FIELD_LABELS[d.field]}</td>
+                          <td className={choices[k] === 'app' ? 'pick' : ''} onClick={() => setChoices((c) => ({ ...c, [k]: 'app' }))}>
+                            <label><input type="radio" checked={choices[k] === 'app'} onChange={() => {}} /> {fmt(d.field, d.app)}</label>
+                          </td>
+                          <td className={choices[k] === 'file' ? 'pick' : ''} onClick={() => setChoices((c) => ({ ...c, [k]: 'file' }))}>
+                            <label><input type="radio" checked={choices[k] === 'file'} onChange={() => {}} /> {fmt(d.field, d.file)}{d.field === 'table_id' && d.fileSeat ? ` (seat ${d.fileSeat})` : ''}</label>
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            ))}
+          </>
+        )}
+
+        {tab === 'added' && (
+          <>
+            <div className="row-between sticky-bar">
+              <span className="muted">New people in the file. Unticked rows are skipped.</span>
+              <span className="btn-group">
+                <button className="btn btn-sm" onClick={() => setAddSel(new Set(result.added.map((_, i) => i)))}>Select all</button>
+                <button className="btn btn-sm" onClick={() => setAddSel(new Set())}>None</button>
+              </span>
+            </div>
+            {result.added.length === 0 && <div className="empty">Nobody new.</div>}
+            <table className="list-table">
+              <tbody>
+                {result.added.map((r, i) => (
+                  <tr key={i} className={addSel.has(i) ? '' : 'off'}>
+                    <td><input type="checkbox" checked={addSel.has(i)} onChange={() => setAddSel((s) => { const n = new Set(s); n.has(i) ? n.delete(i) : n.add(i); return n })} /></td>
+                    <td><b>{recName(r)}</b>{r.chinese_name ? ` ${r.chinese_name}` : ''}</td>
+                    <td>{affLabel(r.affiliation)}</td>
+                    <td>{r.category}{r.pending ? ' (pending)' : ''}</td>
+                    <td>{r.table_id ? <span className="chip">{r.table_id}{r.seat ? `-${r.seat}` : ''}</span> : <span className="muted">no table</span>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </>
+        )}
+
+        {tab === 'missing' && (
+          <>
+            <p className="muted">Guests that came from an earlier import but are not in this file. They are kept unless you tick them for removal (a partial file will list many here).</p>
+            {result.missing.length > 0 && !showMissing && <button className="btn btn-sm" onClick={() => setShowMissing(true)}>Show {result.missing.length} guests</button>}
+            {showMissing && (
+              <table className="list-table">
+                <tbody>
+                  {result.missing.map((g) => (
+                    <tr key={g.id} className={removeSel.has(g.id) ? 'remove' : ''}>
+                      <td><input type="checkbox" checked={removeSel.has(g.id)} onChange={() => setRemoveSel((s) => { const n = new Set(s); n.has(g.id) ? n.delete(g.id) : n.add(g.id); return n })} /></td>
+                      <td><b>{displayName(g)}</b></td><td>{affLabel(g.affiliation)}</td><td>{g.table_id || '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </>
+        )}
+      </div>
+
+      <div className="modal-foot">
+        <button className="btn btn-danger-ghost" onClick={dismiss} disabled={busy}>Discard import</button>
+        <span className="grow" />
+        <span className="muted small">{addSel.size} to add · {overrideCount} overrides · {removeSel.size} to remove</span>
+        <button className="btn" onClick={onClose}>Decide later</button>
+        <button className="btn btn-primary" onClick={apply} disabled={busy}>{busy ? 'Applying…' : 'Apply selected'}</button>
+      </div>
+    </>
+  )
+}
+
+export default function ImportModal({ batch: initialBatch, onClose }) {
+  const [batch, setBatch] = useState(initialBatch || null)
+  const [records, setRecords] = useState(null)
+  const [err, setErr] = useState('')
+
+  useEffect(() => {
+    if (initialBatch && !records) backend.getBatchRows(initialBatch.id).then(setRecords).catch((e) => setErr(e.message))
+  }, [initialBatch, records])
+
+  return (
+    <div className="modal-backdrop">
+      <div className="modal modal-wide">
+        <div className="modal-head">
+          <h3>{batch ? `Review import — ${batch.label}` : 'Import guest list'}</h3>
+          <button className="icon-btn" onClick={onClose} aria-label="Close">×</button>
+        </div>
+        {err && <p className="bad pad">{err}</p>}
+        {!batch && <UploadStep onClose={onClose} onStaged={(b, recs) => { setBatch(b); setRecords(recs) }} />}
+        {batch && !records && !err && <div className="modal-body">Loading…</div>}
+        {batch && records && <ReviewStep batch={batch} records={records} onClose={onClose} />}
+      </div>
+    </div>
+  )
+}

@@ -1,0 +1,121 @@
+-- CGCC Gala table assignment — Supabase schema
+-- Run once in Supabase → SQL Editor (safe to re-run: it only creates what is missing).
+
+create extension if not exists pgcrypto;
+
+-- ─────────────────────────────────────────────────────────────
+-- Tables in the room (P1–P14 premium, 15–46 regular, L1/L2 long tables)
+-- ─────────────────────────────────────────────────────────────
+create table if not exists public.event_tables (
+  id          text primary key,              -- 'P1' … 'P14', '15' … '46', 'L1', 'L2'
+  label       text not null,
+  number      int,                           -- floor-plan number (1–46), null for long tables
+  kind        text not null default 'round' check (kind in ('round', 'long')),
+  capacity    int  not null default 12 check (capacity >= 0),
+  is_premium  boolean not null default false,
+  notes       text,
+  updated_at  timestamptz not null default now()
+);
+
+-- ─────────────────────────────────────────────────────────────
+-- Guests
+-- ─────────────────────────────────────────────────────────────
+create table if not exists public.guests (
+  id               uuid primary key default gen_random_uuid(),
+  first_name       text,
+  last_name        text,
+  chinese_name     text,
+  affiliation      text not null default '',
+  job_title        text,
+  email            text,
+  phone            text,
+  category         text,                     -- Sponsor, Member, Press, Staff, Chinese Delegation …
+  pending          boolean not null default false,   -- "…/Pending confirmation"
+  vip_cocktail     boolean not null default false,
+  members_meeting  boolean not null default false,
+  table_id         text references public.event_tables(id) on update cascade on delete set null,
+  seat             int,
+  source           text,                     -- 'import', 'manual'
+  source_ref       text,                     -- original sheet slot, e.g. '5-7'
+  notes            text,
+  created_at       timestamptz not null default now(),
+  updated_at       timestamptz not null default now()
+);
+create index if not exists guests_table_idx       on public.guests (table_id);
+create index if not exists guests_affiliation_idx on public.guests (lower(affiliation));
+
+-- ─────────────────────────────────────────────────────────────
+-- Import staging: a file (xlsx/csv/Google Sheet export) lands here first,
+-- then the app shows a review pop-up so people choose what to keep/override.
+-- ─────────────────────────────────────────────────────────────
+create table if not exists public.import_batches (
+  id          uuid primary key default gen_random_uuid(),
+  label       text not null,
+  source      text,                          -- file name / 'google-sheet' / 'cowork'
+  status      text not null default 'pending' check (status in ('pending', 'applied', 'dismissed')),
+  row_count   int  not null default 0,
+  summary     jsonb,
+  created_by  uuid default auth.uid(),
+  created_at  timestamptz not null default now(),
+  resolved_at timestamptz
+);
+
+create table if not exists public.import_rows (
+  id        bigserial primary key,
+  batch_id  uuid not null references public.import_batches(id) on delete cascade,
+  row_num   int,
+  data      jsonb not null
+);
+create index if not exists import_rows_batch_idx on public.import_rows (batch_id);
+
+-- updated_at triggers
+create or replace function public.touch_updated_at() returns trigger
+language plpgsql as $$ begin new.updated_at = now(); return new; end $$;
+
+drop trigger if exists guests_touch on public.guests;
+create trigger guests_touch before update on public.guests
+  for each row execute function public.touch_updated_at();
+drop trigger if exists tables_touch on public.event_tables;
+create trigger tables_touch before update on public.event_tables
+  for each row execute function public.touch_updated_at();
+
+-- ─────────────────────────────────────────────────────────────
+-- Row Level Security: only signed-in team members can read or write.
+-- (Turn OFF public sign-ups in Auth settings and add users yourself.)
+-- ─────────────────────────────────────────────────────────────
+alter table public.event_tables   enable row level security;
+alter table public.guests         enable row level security;
+alter table public.import_batches enable row level security;
+alter table public.import_rows    enable row level security;
+
+do $$
+declare t text;
+begin
+  foreach t in array array['event_tables','guests','import_batches','import_rows'] loop
+    execute format('drop policy if exists "team full access" on public.%I', t);
+    execute format('create policy "team full access" on public.%I for all to authenticated using (true) with check (true)', t);
+  end loop;
+end $$;
+
+-- Live updates between people assigning at the same time
+do $$
+begin
+  begin alter publication supabase_realtime add table public.guests;         exception when duplicate_object then null; end;
+  begin alter publication supabase_realtime add table public.event_tables;   exception when duplicate_object then null; end;
+  begin alter publication supabase_realtime add table public.import_batches; exception when duplicate_object then null; end;
+end $$;
+
+-- ─────────────────────────────────────────────────────────────
+-- Room layout for Crystal Ballroom, Dec 8 2026
+-- ─────────────────────────────────────────────────────────────
+insert into public.event_tables (id, label, number, kind, capacity, is_premium)
+select case when n <= 14 then 'P' || n else n::text end,
+       case when n <= 14 then 'P' || n else n::text end,
+       n, 'round', 12, n <= 14
+from generate_series(1, 46) as n
+on conflict (id) do nothing;
+
+insert into public.event_tables (id, label, number, kind, capacity, is_premium) values
+  ('L1', 'Long Table 1', null, 'long', 20, false),
+  ('L2', 'Long Table 2', null, 'long', 20, false)
+on conflict (id) do nothing;
