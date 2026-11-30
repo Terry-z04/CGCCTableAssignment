@@ -67,7 +67,7 @@ function Shell({ session, account }) {
         )}
       </main>
 
-      {guestModal && <GuestModal guest={guestModal.id ? guestModal : null} onClose={() => setGuestModal(null)} />}
+      {guestModal && <GuestModal key={guestModal.id || 'new'} guest={guestModal.id ? guestModal : null} onClose={() => setGuestModal(null)} onOpenGuest={setGuestModal} />}
       {historyOpen && <HistoryModal onClose={() => setHistoryOpen(false)} />}
       {pwModal && <ChangePasswordModal onClose={() => setPwModal(false)} />}
       {importModal && <ImportModal batch={importModal.batch} onClose={() => { setImportModal(null); reload() }} />}

@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import Backdrop from './Backdrop.jsx'
-import { useData, displayName } from '../lib/store.jsx'
+import { useData, displayName, affLabel } from '../lib/store.jsx'
+import { findSimilarGuests, findTbdSeats, normName } from '../lib/similar.js'
 
 const EMPTY = {
   first_name: '', last_name: '', chinese_name: '', affiliation: '', job_title: '', email: '', phone: '',
@@ -8,7 +9,7 @@ const EMPTY = {
 }
 const CATEGORIES = ['Sponsor', 'Member', 'Chinese Delegation', 'Press', 'Special guest', 'Eventbrite Registrant', 'Exhibitor', 'Staff', 'Volunteer', 'Photographer']
 
-export default function GuestModal({ guest, onClose }) {
+export default function GuestModal({ guest, onClose, onOpenGuest }) {
   const { guests, tables, stats, addGuest, updateGuest, deleteGuests } = useData()
   const isNew = !guest?.id
   const [f, setF] = useState(() => ({ ...EMPTY, ...(guest || {}), table_id: guest?.table_id || '' }))
@@ -17,14 +18,46 @@ export default function GuestModal({ guest, onClose }) {
   const affiliations = useMemo(() => [...new Set(guests.map((g) => g.affiliation).filter(Boolean))].sort(), [guests])
   const categories = useMemo(() => [...new Set([...CATEGORIES, ...guests.map((g) => g.category).filter(Boolean)])], [guests])
 
+  // ── Possible duplicates ──
+  const identity = [f.first_name, f.last_name, f.chinese_name, f.email, f.affiliation].map(normName).join('|')
+  const original = guest ? [guest.first_name, guest.last_name, guest.chinese_name, guest.email, guest.affiliation].map(normName).join('|') : ''
+  const checkDupes = isNew || identity !== original // editing: only when the name/email/company changed
+  const matches = useMemo(
+    () => (checkDupes ? findSimilarGuests(f, guests, guest?.id) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [identity, guests, checkDupes],
+  )
+  const named = !!(f.first_name.trim() || f.last_name.trim())
+  const tbdSeats = useMemo(
+    () => (isNew && named ? findTbdSeats(f.affiliation, guests) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [isNew, named, f.affiliation, guests],
+  )
+  const [asking, setAsking] = useState(false) // submit pressed while a possible duplicate is shown
+  useEffect(() => { setAsking(false) }, [identity])
+  const dupRef = useRef(null)
+
+  const buildRec = () => ({
+    first_name: f.first_name.trim(), last_name: f.last_name.trim(), chinese_name: (f.chinese_name || '').trim(),
+    affiliation: f.affiliation.trim(), job_title: (f.job_title || '').trim(), email: (f.email || '').trim().toLowerCase(), phone: (f.phone || '').trim(),
+    category: (f.category || '').trim(), pending: f.pending, vip_cocktail: f.vip_cocktail, members_meeting: f.members_meeting,
+    table_id: f.table_id || null, notes: f.notes?.trim() || '',
+  })
+
+  const fillTbd = async (tbd) => {
+    const { table_id, ...rest } = buildRec()
+    await updateGuest(tbd.id, { ...rest, table_id: tbd.table_id, seat: tbd.seat })
+    onClose()
+  }
+
   const save = async (e) => {
     e.preventDefault()
-    const rec = {
-      first_name: f.first_name.trim(), last_name: f.last_name.trim(), chinese_name: f.chinese_name.trim(),
-      affiliation: f.affiliation.trim(), job_title: f.job_title.trim(), email: f.email.trim().toLowerCase(), phone: f.phone.trim(),
-      category: f.category.trim(), pending: f.pending, vip_cocktail: f.vip_cocktail, members_meeting: f.members_meeting,
-      table_id: f.table_id || null, notes: f.notes?.trim() || '',
+    if (matches.length && !asking) {
+      setAsking(true)
+      setTimeout(() => dupRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 0)
+      return
     }
+    const rec = buildRec()
     if (isNew) await addGuest(rec)
     else await updateGuest(guest.id, rec)
     onClose()
@@ -63,6 +96,39 @@ export default function GuestModal({ guest, onClose }) {
           </label>
           <label>Notes<input className="input" value={f.notes || ''} onChange={set('notes')} placeholder="Dietary, VIP, etc." /></label>
         </div>
+        {matches.length > 0 && (
+          <div ref={dupRef} className={`dup-box ${asking ? 'asking' : ''}`} role="alert">
+            <div className="dup-title">
+              {asking
+                ? (isNew ? 'Is this a different person? Someone similar is already on the list:' : 'Someone similar is already on the list:')
+                : `Possible duplicate${matches.length > 1 ? 's' : ''} already on the list:`}
+            </div>
+            <ul>
+              {matches.map(({ guest: g, reasons }) => (
+                <li key={g.id}>
+                  <div>
+                    <b>{displayName(g)}</b>{g.chinese_name ? ` ${g.chinese_name}` : ''} · {affLabel(g.affiliation)}
+                    {' · '}{g.table_id ? `Table ${g.table_id}${g.seat ? `, seat ${g.seat}` : ''}` : 'not seated'}
+                    <div className="dup-why">{reasons.join(' · ')}</div>
+                  </div>
+                  {onOpenGuest && <button type="button" className="btn btn-sm" onClick={() => onOpenGuest(g)}>Open</button>}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {tbdSeats.length > 0 && (
+          <div className="dup-box tbd-box">
+            <div className="dup-title">
+              {affLabel(tbdSeats[0].affiliation)} has {tbdSeats.length} unnamed TBD seat{tbdSeats.length > 1 ? 's' : ''}
+              {' '}({tbdSeats.slice(0, 4).map((t) => (t.table_id ? `${t.table_id}${t.seat ? '-' + t.seat : ''}` : 'unseated')).join(', ')}{tbdSeats.length > 4 ? ', …' : ''}).
+              {' '}If this person is one of them, fill that seat instead of adding a new guest.
+            </div>
+            <button type="button" className="btn btn-sm" onClick={() => fillTbd(tbdSeats[0])}>
+              Put {[f.first_name, f.last_name].filter(Boolean).join(' ')} in TBD seat {tbdSeats[0].table_id || ''}{tbdSeats[0].seat ? '-' + tbdSeats[0].seat : ''}
+            </button>
+          </div>
+        )}
         <div className="checks">
           <label><input type="checkbox" checked={!!f.pending} onChange={set('pending')} /> Pending confirmation</label>
           <label><input type="checkbox" checked={!!f.vip_cocktail} onChange={set('vip_cocktail')} /> VIP cocktail</label>
@@ -76,7 +142,9 @@ export default function GuestModal({ guest, onClose }) {
           )}
           <span className="grow" />
           <button type="button" className="btn" onClick={onClose}>Cancel</button>
-          <button type="submit" className="btn btn-primary">{isNew ? 'Add guest' : 'Save'}</button>
+          <button type="submit" className="btn btn-primary">
+            {asking ? (isNew ? 'Yes, add as a different person' : 'Save anyway') : isNew ? 'Add guest' : 'Save'}
+          </button>
         </div>
       </form>
     </Backdrop>

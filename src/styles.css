@@ -248,6 +248,14 @@ form.modal .login-form label { font-size: 12px; }
 .modal-foot { display: flex; gap: 8px; align-items: center; padding: 12px 20px; border-top: 1px solid var(--line); }
 form.modal .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; padding: 8px 20px; overflow: auto; }
 form.modal label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); font-weight: 500; }
+.dup-box { margin: 4px 20px 6px; padding: 10px 12px; border-radius: 8px; background: var(--amber-soft); border: 1px solid #f1dc9a; color: #5c4600; font-size: 13px; }
+.dup-box.asking { background: var(--over-soft); border-color: #f5b5ae; color: #7a1d14; box-shadow: 0 0 0 3px rgba(217,45,32,.12); }
+.dup-title { font-weight: 600; margin-bottom: 6px; }
+.dup-box ul { list-style: none; margin: 0; padding: 0; }
+.dup-box li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px dashed rgba(0,0,0,.1); }
+.dup-why { font-size: 12px; opacity: .8; }
+.tbd-box { background: var(--slate-soft); border-color: #cdd8e6; color: var(--navy); display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.tbd-box .dup-title { margin: 0; font-weight: 500; }
 .checks { display: flex; gap: 18px; padding: 6px 20px 14px; }
 .checks label { flex-direction: row !important; align-items: center; color: var(--ink) !important; font-size: 13px !important; }
 
