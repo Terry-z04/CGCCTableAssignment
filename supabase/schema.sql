@@ -1,5 +1,6 @@
 -- CGCC Gala table assignment — Supabase schema
 -- Run once in Supabase → SQL Editor (safe to re-run: it only creates what is missing).
+-- Then add your team's emails to public.team_members (see the end of the security section).
 
 create extension if not exists pgcrypto;
 
@@ -80,8 +81,30 @@ create trigger tables_touch before update on public.event_tables
   for each row execute function public.touch_updated_at();
 
 -- ─────────────────────────────────────────────────────────────
--- Row Level Security: only signed-in team members can read or write.
--- (Turn OFF public sign-ups in Auth settings and add users yourself.)
+-- Sign-in wall: team allow-list
+-- Only signed-in users whose email is listed here can read or change anything.
+-- Even if someone gets an account (e.g. sign-ups left on), they see no data.
+-- ─────────────────────────────────────────────────────────────
+create table if not exists public.team_members (
+  email     text primary key check (email = lower(email)),
+  name      text,
+  added_at  timestamptz not null default now()
+);
+alter table public.team_members enable row level security;
+-- No policies on team_members: manage it from the SQL editor / Table editor only.
+
+create or replace function public.is_team_member() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from public.team_members
+    where email = lower(coalesce(auth.jwt() ->> 'email', ''))
+  )
+$$;
+revoke all on function public.is_team_member() from public;
+grant execute on function public.is_team_member() to authenticated;
+
+-- ─────────────────────────────────────────────────────────────
+-- Row Level Security on event data: team members only
 -- ─────────────────────────────────────────────────────────────
 alter table public.event_tables   enable row level security;
 alter table public.guests         enable row level security;
@@ -93,9 +116,16 @@ declare t text;
 begin
   foreach t in array array['event_tables','guests','import_batches','import_rows'] loop
     execute format('drop policy if exists "team full access" on public.%I', t);
-    execute format('create policy "team full access" on public.%I for all to authenticated using (true) with check (true)', t);
+    execute format('drop policy if exists "team members only" on public.%I', t);
+    execute format('create policy "team members only" on public.%I for all to authenticated using (public.is_team_member()) with check (public.is_team_member())', t);
+    execute format('revoke all on public.%I from anon', t);
   end loop;
 end $$;
+
+-- Add the seating team (lower-case emails), e.g.:
+--   insert into public.team_members (email, name) values
+--     ('you@example.com', 'Your Name'),
+--     ('colleague@example.com', 'Colleague');
 
 -- Live updates between people assigning at the same time
 do $$

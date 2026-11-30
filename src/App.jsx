@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { NavLink, Route, Routes, Navigate } from 'react-router-dom'
 import { supabase, isDemo } from './lib/backend.js'
 import { DataProvider, useData } from './lib/store.jsx'
@@ -6,34 +6,7 @@ import PlanPage from './pages/PlanPage.jsx'
 import ListPage from './pages/ListPage.jsx'
 import GuestModal from './components/GuestModal.jsx'
 import ImportModal from './components/ImportModal.jsx'
-
-function Login() {
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [err, setErr] = useState('')
-  const [busy, setBusy] = useState(false)
-  const submit = async (e) => {
-    e.preventDefault()
-    setBusy(true); setErr('')
-    const { error } = await supabase.auth.signInWithPassword({ email, password })
-    if (error) setErr(error.message)
-    setBusy(false)
-  }
-  return (
-    <div className="login-wrap">
-      <form className="login" onSubmit={submit}>
-        <div className="brand-mark">CGCC</div>
-        <h1>Gala Seating</h1>
-        <p className="muted">Chicago Annual Gala · Crystal Ballroom · Dec 8, 2026</p>
-        <label>Email<input className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus /></label>
-        <label>Password<input className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required /></label>
-        {err && <p className="bad">{err}</p>}
-        <button className="btn btn-primary" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
-        <p className="muted small">Accounts are created by the event admin.</p>
-      </form>
-    </div>
-  )
-}
+import AuthWall from './components/AuthWall.jsx'
 
 function Shell({ session }) {
   const { loading, error, batches, reload } = useData()
@@ -93,20 +66,13 @@ function Shell({ session }) {
 }
 
 export default function App() {
-  const [session, setSession] = useState(undefined)
-
-  useEffect(() => {
-    if (isDemo) { setSession(null); return }
-    supabase.auth.getSession().then(({ data }) => setSession(data.session))
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => setSession(s))
-    return () => sub.subscription.unsubscribe()
-  }, [])
-
-  if (session === undefined) return <div className="loading">Loading…</div>
-  if (!isDemo && !session) return <Login />
   return (
-    <DataProvider key={session?.user?.id || 'demo'}>
-      <Shell session={session} />
-    </DataProvider>
+    <AuthWall>
+      {(session) => (
+        <DataProvider key={session?.user?.id || 'demo'}>
+          <Shell session={session} />
+        </DataProvider>
+      )}
+    </AuthWall>
   )
 }

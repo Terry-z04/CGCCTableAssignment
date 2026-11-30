@@ -8,6 +8,7 @@ Seating tool for the **CGCC Chicago Annual Gala** (Crystal Ballroom, Dec 8 2026)
 - **Add / edit guests** from anywhere.
 - **Imports with review**: load the Google Sheet export or any `.xlsx`/`.csv`. Nothing is overwritten automatically — a pop-up lists new guests, changed details and seat conflicts, and you choose *keep app* or *use file* per field.
 - Several people can assign at once; changes appear live for everyone.
+- **Sign-in wall**: email + password, forgot-password and invite links; only emails on the team allow-list can see or change anything.
 
 Stack: React + Vite → **Render static site (free)**, data + login + live sync on **Supabase (free tier)**.
 
@@ -18,8 +19,15 @@ Stack: React + Vite → **Render static site (free)**, data + login + live sync 
 1. Create a project at [supabase.com](https://supabase.com) (free plan).
 2. **SQL Editor → New query** → paste [`supabase/schema.sql`](supabase/schema.sql) → **Run**. This creates the tables (P1–P14, 15–46, L1, L2), security rules (signed-in users only) and live updates.
 3. **Authentication → Sign In / Providers**: turn **off** "Allow new users to sign up".
-4. **Authentication → Users → Add user** for each person on the seating team (email + password, tick *Auto confirm*).
-5. **Project Settings → API**: copy the **Project URL** and the **anon / publishable** key.
+4. **Team allow-list** — only emails listed here get past the sign-in wall (enforced by the database, so an account alone isn't enough). In the SQL Editor:
+   ```sql
+   insert into public.team_members (email, name) values
+     ('you@example.com', 'Your Name');      -- lower-case emails
+   ```
+   To remove someone: `delete from public.team_members where email = '…';`
+5. **Authentication → Users → Invite user** for each person on that list. They get an email, click it, land on the app and choose their own password. (Or *Add user* with a password you share yourself.)
+6. **Authentication → URL Configuration**: set **Site URL** to your Render address (e.g. `https://cgcc-table-assignment.onrender.com`) and add it under **Redirect URLs**, otherwise invite and reset-password links point to localhost.
+7. **Project Settings → API**: copy the **Project URL** and the **anon / publishable** key.
 
 > ⚠️ Only the anon/publishable key goes in the app. Never use the `service_role`/secret key in `VITE_…` variables or commit any `.env` file — copy `.env.example` to `.env.local` instead.
 
@@ -42,7 +50,7 @@ How the sheet is read: the **Table** column uses `table-seat` codes (`5-7`, `P-2
 2. Enter `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` when asked.
 3. Deploy. Every push to `main` redeploys.
 
-Without those two variables the site runs in **demo mode** (data stays in the browser), which is handy for trying it out.
+Without those two variables the deployed site stays **locked** (it shows a "not connected" notice instead of the app). To publish a throw-away demo that keeps data only in the visitor's browser, set `VITE_DEMO_MODE=true` instead.
 
 ## Local development
 

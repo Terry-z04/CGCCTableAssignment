@@ -5,8 +5,28 @@ import { createClient } from '@supabase/supabase-js'
 const url = import.meta.env.VITE_SUPABASE_URL
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY
 
+// Invite / password-reset links arrive as #access_token=…&type=invite|recovery.
+// Read the type before the Supabase client consumes and clears the hash.
+export const authLinkType = (() => {
+  if (typeof window === 'undefined') return null
+  const h = new URLSearchParams(window.location.hash.replace(/^#/, ''))
+  const q = new URLSearchParams(window.location.search)
+  const t = h.get('type') || q.get('type')
+  return t === 'invite' || t === 'recovery' ? t : null
+})()
+
 export const supabase = url && key ? createClient(url, key) : null
-export const isDemo = !supabase
+// Browser-only demo store: local dev, or a build that explicitly sets VITE_DEMO_MODE=true.
+export const isDemo = !supabase && (import.meta.env.DEV || import.meta.env.VITE_DEMO_MODE === 'true')
+// A deployed build without Supabase settings stays locked instead of falling back to demo.
+export const isMisconfigured = !supabase && !isDemo
+
+/** True when the signed-in user's email is on the team allow-list (public.team_members). */
+export async function checkMembership() {
+  const { data, error } = await supabase.rpc('is_team_member')
+  if (error) throw error
+  return data === true
+}
 
 const GUEST_COLS = [
   'first_name', 'last_name', 'chinese_name', 'affiliation', 'job_title', 'email', 'phone',
