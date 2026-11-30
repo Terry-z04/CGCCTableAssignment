@@ -27,6 +27,7 @@ Stack: React + Vite → **Render static site (free)**, data + login + live sync 
      ('you@example.com', 'Your Name');      -- lower-case emails
    ```
    To remove someone: `delete from public.team_members where email = '…';`
+   The `name` is what the app shows in the top-right menu (people can also change it themselves via *Edit name*); without one, a name is made from the email address.
 5. **Create the logins.** Pick one:
    - **No email needed (simplest):** Authentication → Users → **Add user → Create new user**, type a temporary password and tick **Auto Confirm User**. Send each person their password privately; they sign in and use **Change password** (top-right) to pick their own.
    - **Invite emails:** needs custom SMTP (see *Email* below), then **Invite user**.

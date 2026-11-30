@@ -48,6 +48,27 @@ export async function checkMembership() {
   return data === true
 }
 
+/** { email, name } from the team list, or null. Works even before schema.sql adds my_profile(). */
+export async function getMyProfile() {
+  const { data, error } = await supabase.rpc('my_profile')
+  if (error) return null
+  return data
+}
+
+export async function setMyName(name) {
+  const { error } = await supabase.rpc('set_my_name', { p_name: name })
+  if (error) throw error
+}
+
+/** Best name to show for a signed-in user. */
+export function displayNameFor(session, profile) {
+  const meta = session?.user?.user_metadata || {}
+  const n = profile?.name || meta.full_name || meta.name
+  if (n) return n
+  const local = (session?.user?.email || '').split('@')[0]
+  return local.split(/[._-]+/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(' ') || session?.user?.email || ''
+}
+
 const GUEST_COLS = [
   'first_name', 'last_name', 'chinese_name', 'affiliation', 'job_title', 'email', 'phone',
   'category', 'pending', 'vip_cocktail', 'members_meeting', 'table_id', 'seat', 'source', 'source_ref', 'notes',

@@ -120,6 +120,24 @@ $$;
 revoke all on function public.is_team_member() from public;
 grant execute on function public.is_team_member() to authenticated;
 
+-- The signed-in person's own team entry (name shown in the app), and a way to change their name
+create or replace function public.my_profile() returns json
+language sql stable security definer set search_path = public as $$
+  select json_build_object('email', email, 'name', name) from public.team_members
+  where email = lower(coalesce(auth.jwt() ->> 'email', ''))
+$$;
+create or replace function public.set_my_name(p_name text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  update public.team_members set name = nullif(trim(p_name), '')
+   where email = lower(coalesce(auth.jwt() ->> 'email', ''));
+  if not found then raise exception 'not allowed'; end if;
+end $$;
+revoke all on function public.my_profile() from public;
+revoke all on function public.set_my_name(text) from public;
+grant execute on function public.my_profile() to authenticated;
+grant execute on function public.set_my_name(text) to authenticated;
+
 -- ─────────────────────────────────────────────────────────────
 -- Row Level Security on event data: team members only
 -- ─────────────────────────────────────────────────────────────

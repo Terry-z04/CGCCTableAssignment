@@ -1,7 +1,7 @@
 // Sign-in wall: nothing behind it renders (or loads data) until the person is signed in
 // AND their email is on the team allow-list (public.team_members).
 import { useEffect, useState } from 'react'
-import { supabase, isDemo, isMisconfigured, authLink, authLinkType, checkMembership, cleanAuthUrl } from '../lib/backend.js'
+import { supabase, isDemo, isMisconfigured, authLink, authLinkType, checkMembership, getMyProfile, setMyName, cleanAuthUrl } from '../lib/backend.js'
 
 function Card({ title, subtitle, children }) {
   return (
@@ -141,6 +141,7 @@ export default function AuthWall({ children }) {
     return authLink.error
   })
   const [member, setMember] = useState(undefined) // undefined = checking, true/false, or Error
+  const [profile, setProfile] = useState(null)
 
   useEffect(() => {
     if (!supabase) return
@@ -163,10 +164,11 @@ export default function AuthWall({ children }) {
     let alive = true
     setMember(undefined)
     checkMembership().then((ok) => alive && setMember(ok)).catch((e) => alive && setMember(e))
+    getMyProfile().then((p) => alive && setProfile(p))
     return () => { alive = false }
   }, [userId])
 
-  if (isDemo) return children(null)
+  if (isDemo) return children(null, null)
   if (isMisconfigured) {
     return (
       <Card title="Gala Seating" subtitle={EVENT}>
@@ -193,5 +195,12 @@ export default function AuthWall({ children }) {
       </Card>
     )
   }
-  return children(session)
+  const account = {
+    profile,
+    async saveName(name) {
+      await setMyName(name)
+      setProfile((p) => ({ ...(p || { email: session.user.email }), name: name.trim() || null }))
+    },
+  }
+  return children(session, account)
 }

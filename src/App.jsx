@@ -10,8 +10,9 @@ import AuthWall from './components/AuthWall.jsx'
 import ChangePasswordModal from './components/ChangePasswordModal.jsx'
 import HistoryModal from './components/HistoryModal.jsx'
 import { downloadSeatingExcel } from './lib/excel.js'
+import UserMenu from './components/UserMenu.jsx'
 
-function Shell({ session }) {
+function Shell({ session, account }) {
   const { loading, error, batches, reload, guests, tables } = useData()
   const [exporting, setExporting] = useState(false)
   const exportExcel = async () => {
@@ -43,13 +44,7 @@ function Shell({ session }) {
           <button className="btn btn-sm" onClick={() => setHistoryOpen(true)}>History</button>
           <button className="btn btn-sm" onClick={() => setImportModal({})}>Import list</button>
           <button className="btn btn-sm btn-primary" onClick={() => setGuestModal({})}>+ Add guest</button>
-          {session && (
-            <span className="user">
-              {session.user.email}
-              <button className="link" onClick={() => setPwModal(true)}>Change password</button>
-              <button className="link" onClick={() => supabase.auth.signOut()}>Sign out</button>
-            </span>
-          )}
+          {session && <UserMenu session={session} account={account} onChangePassword={() => setPwModal(true)} />}
         </div>
       </header>
 
@@ -83,9 +78,9 @@ function Shell({ session }) {
 export default function App() {
   return (
     <AuthWall>
-      {(session) => (
+      {(session, account) => (
         <DataProvider key={session?.user?.id || 'demo'}>
-          <Shell session={session} />
+          <Shell session={session} account={account} />
         </DataProvider>
       )}
     </AuthWall>
