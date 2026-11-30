@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { backend } from '../lib/backend.js'
 import { useData, displayName } from '../lib/store.jsx'
-import { downloadSeatingCsv } from '../lib/csv.js'
+import { downloadSeatingExcel } from '../lib/excel.js'
 
 const fmt = (iso) =>
   new Date(iso).toLocaleString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
@@ -56,7 +56,8 @@ export default function HistoryModal({ onClose }) {
   const download = async (v) => {
     try {
       const full = await backend.getVersion(v.id)
-      downloadSeatingCsv(full.data.guests, full.data.tables, new Date(v.created_at).toISOString().slice(0, 16).replace(/[:T]/g, '-'))
+      const stamp = new Date(v.created_at).toLocaleString('sv-SE', { timeZone: 'America/Chicago' }).slice(0, 16).replace(/[: ]/g, '-')
+      await downloadSeatingExcel(full.data.guests, full.data.tables, `version-${stamp}`)
     } catch (ex) { setErr(ex.message) }
   }
 
@@ -100,7 +101,7 @@ export default function HistoryModal({ onClose }) {
                         <td className="nowrap">{v.seated_count}/{v.guest_count} seated</td>
                         <td className="muted small">{v.created_by || '—'}</td>
                         <td className="nowrap right">
-                          <button className="btn btn-sm" onClick={() => download(v)}>CSV</button>{' '}
+                          <button className="btn btn-sm" onClick={() => download(v)}>Excel</button>{' '}
                           <button className="btn btn-sm" onClick={() => openPreview(v)} disabled={busy}>Restore…</button>
                         </td>
                       </tr>

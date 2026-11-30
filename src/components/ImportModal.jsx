@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { backend } from '../lib/backend.js'
 import { useData, displayName, makeOccupancy, affLabel } from '../lib/store.jsx'
-import { readWorkbook } from '../lib/readFile.js'
 import { pickSheet, parseGuestRows, findHeader } from '../lib/importParser.js'
 import { reconcile, FIELD_LABELS } from '../lib/reconcile.js'
 
@@ -30,6 +29,7 @@ function UploadStep({ onStaged, onClose }) {
     if (!file) return
     setErr(''); setFileName(file.name)
     try {
+      const { readWorkbook } = await import('../lib/readFile.js') // loaded only when importing
       const wb = await readWorkbook(file)
       setSheets(wb)
       setSheetName((pickSheet(wb) || wb[0]).sheet)

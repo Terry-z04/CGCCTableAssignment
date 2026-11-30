@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useData, displayName, affLabel } from '../lib/store.jsx'
 import { downloadSeatingCsv } from '../lib/csv.js'
+import { downloadSeatingExcel } from '../lib/excel.js'
 
 export default function ListPage({ onEditGuest }) {
   const { tables, guests, stats } = useData()
@@ -41,7 +42,8 @@ export default function ListPage({ onEditGuest }) {
         </div>
         <label className="check"><input type="checkbox" checked={showEmpty} onChange={(e) => setShowEmpty(e.target.checked)} /> Show empty tables</label>
         <span className="grow" />
-        <button className="btn btn-sm" onClick={exportCsv}>Export CSV</button>
+        <button className="btn btn-sm btn-primary" onClick={() => downloadSeatingExcel(guests, tables).catch((e) => alert(e.message))}>Download Excel</button>
+        <button className="btn btn-sm" onClick={exportCsv}>CSV</button>
         <button className="btn btn-sm" onClick={() => window.print()}>Print</button>
       </div>
 
