@@ -4,7 +4,7 @@ Seating tool for the **CGCC Chicago Annual Gala** (Crystal Ballroom, Dec 8 2026)
 
 - **Floor plan** (landscape, stage at the top) with every table and live "seats left": **P1–P14** premium rounds, **15–46** rounds (12 seats), **L1/L2** long tables (20 seats).
 - **Guest panel** grouped by affiliation: drag a person, a whole company, or several ticked people onto a table. Click a table to see who sits there, remove people, change its seat count or add a note.
-- **Download Excel** (top bar, Table list page, and for any saved version in History): one workbook with *By Table* (every guest, table, seat and contact details), *Guests A-Z* (for check-in) and *Table Summary* (capacity, seated, open, companies). Values are written exactly as stored.
+- **Download Excel** (top bar, Table list page, and for any saved version in History): one workbook with *By Table* (every seat of every table — 12 per round, 20 per long table — with open seats marked OPEN, then unseated guests), *Guests A-Z* (for check-in) and *Table Summary* (capacity, seated, open, companies). Values are written exactly as stored.
 - **Table list** page: card per table, search, CSV export, print.
 - **Add / edit guests** from anywhere.
 - **Imports with review**: load the Google Sheet export or any `.xlsx`/`.csv`. Nothing is overwritten automatically — a pop-up lists new guests, changed details and seat conflicts, and you choose *keep app* or *use file* per field.

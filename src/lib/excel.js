@@ -4,6 +4,8 @@ import { tableSortKey } from './layout.js'
 const HEADER = { fontWeight: 'bold', color: '#ffffff', backgroundColor: '#1a2340' }
 const PREMIUM_FILL = '#f6edcf'
 const UNSEATED_FILL = '#fde4e1'
+const OPEN_FILL = '#fff4d6'
+const OVER_FILL = '#fde4e1'
 
 const txt = (v) => ({ type: String, value: v === null || v === undefined || v === '' ? null : String(v) })
 const num = (v) => ({ type: Number, value: Number.isFinite(v) ? v : null })
@@ -27,26 +29,69 @@ export function buildSeatingSheets(guests, tables) {
   const order = new Map(sortedTables.map((t, i) => [t.id, i]))
   const byId = new Map(tables.map((t) => [t.id, t]))
 
-  // 1. By Table — one row per guest, in floor-plan order, unseated last
-  const byTable = guests.slice().sort((a, b) =>
-    (order.get(a.table_id) ?? 9999) - (order.get(b.table_id) ?? 9999) ||
+  // 1. By Table — every seat of every table (open seats included), then unseated guests
+  const cmpGuest = (a, b) =>
     (a.seat ?? 999) - (b.seat ?? 999) ||
     (a.affiliation || '').localeCompare(b.affiliation || '') ||
-    fullName(a).localeCompare(fullName(b)))
-  const byTableRows = [
-    head(['Table', 'Seat', 'Table Type', 'First Name', 'Last Name', 'Chinese Name', 'Affiliation', 'Job Title',
-      'Category', 'Pending', 'VIP Cocktail', 'Members Meeting', 'Email', 'Phone', 'Notes']),
-    ...byTable.map((g) => {
-      const t = byId.get(g.table_id)
-      const fill = !g.table_id ? UNSEATED_FILL : t?.is_premium ? PREMIUM_FILL : undefined
-      const tableCell = { ...txt(g.table_id || 'Unseated'), fontWeight: 'bold', ...(fill ? { backgroundColor: fill } : {}) }
-      return [
-        tableCell, num(g.seat), txt(tableType(t)), txt(g.first_name), txt(g.last_name), txt(g.chinese_name),
-        txt(g.affiliation), txt(g.job_title), txt(g.category), yn(g.pending), yn(g.vip_cocktail), yn(g.members_meeting),
-        txt(g.email), txt(g.phone), txt(g.notes),
-      ]
-    }),
+    fullName(a).localeCompare(fullName(b))
+  const guestCells = (g) => [
+    txt(g.first_name), txt(g.last_name), txt(g.chinese_name), txt(g.affiliation), txt(g.job_title), txt(g.category),
+    yn(g.pending), yn(g.vip_cocktail), yn(g.members_meeting), txt(g.email), txt(g.phone), txt(g.notes),
   ]
+  const EMPTY_GUEST = Array.from({ length: 12 }, () => txt(null))
+  const STATUS_STYLE = {
+    Seated: {},
+    'TBD name': { color: '#8a6400' },
+    OPEN: { fontWeight: 'bold', color: '#8a6400', backgroundColor: OPEN_FILL },
+    'No seat #': { fontWeight: 'bold', color: '#b45309' },
+    'Same seat #': { fontWeight: 'bold', color: '#d92d20' },
+    'Over capacity': { fontWeight: 'bold', color: '#d92d20', backgroundColor: OVER_FILL },
+    Unseated: { fontWeight: 'bold', color: '#d92d20', backgroundColor: UNSEATED_FILL },
+  }
+  const row = (t, tableLabel, seat, status, g, firstOfTable) => {
+    const tableFill = !t ? UNSEATED_FILL : t.is_premium ? PREMIUM_FILL : undefined
+    const rowFill = status === 'OPEN' ? OPEN_FILL : undefined
+    const border = firstOfTable ? { topBorderStyle: 'medium', topBorderColor: '#1a2340' } : {}
+    const cells = [
+      { ...txt(tableLabel), fontWeight: 'bold', ...(tableFill ? { backgroundColor: tableFill } : {}) },
+      num(seat),
+      { ...txt(status), ...STATUS_STYLE[status] },
+      txt(tableType(t)),
+      ...(g ? guestCells(g) : EMPTY_GUEST),
+    ]
+    return cells.map((c, i) => ({ ...(rowFill && i > 0 && !c.backgroundColor ? { backgroundColor: rowFill } : {}), ...c, ...border }))
+  }
+
+  const byTableRows = [
+    head(['Table', 'Seat', 'Status', 'Table Type', 'First Name', 'Last Name', 'Chinese Name', 'Affiliation', 'Job Title',
+      'Category', 'Pending', 'VIP Cocktail', 'Members Meeting', 'Email', 'Phone', 'Notes']),
+  ]
+  const guestsAt = new Map()
+  for (const g of guests) if (g.table_id && byId.has(g.table_id)) guestsAt.set(g.table_id, [...(guestsAt.get(g.table_id) || []), g])
+  for (const t of sortedTables) {
+    const list = (guestsAt.get(t.id) || []).slice().sort(cmpGuest)
+    const bySeat = new Map()
+    const extra = []
+    for (const g of list) {
+      if (g.seat && g.seat >= 1 && g.seat <= t.capacity) {
+        if (!bySeat.has(g.seat)) bySeat.set(g.seat, [])
+        bySeat.get(g.seat).push(g)
+      } else extra.push(g)
+    }
+    let first = true
+    const push = (seat, status, g) => { byTableRows.push(row(t, t.id, seat, status, g, first)); first = false }
+    for (let seat = 1; seat <= t.capacity; seat++) {
+      const at = bySeat.get(seat) || []
+      if (!at.length) { push(seat, 'OPEN', null); continue }
+      at.forEach((g, i) => push(seat, i === 0 ? (fullName(g) ? 'Seated' : 'TBD name') : 'Same seat #', g))
+    }
+    for (const g of extra) push(g.seat ?? null, g.seat ? 'Over capacity' : 'No seat #', g)
+  }
+  let firstUnseated = true
+  for (const g of guests.filter((x) => !x.table_id || !byId.has(x.table_id)).sort(cmpGuest)) {
+    byTableRows.push(row(null, 'Unseated', null, 'Unseated', g, firstUnseated))
+    firstUnseated = false
+  }
 
   // 2. Guests A-Z — for the check-in desk
   const az = guests.slice().sort((a, b) => {
@@ -84,7 +129,7 @@ export function buildSeatingSheets(guests, tables) {
 
   const w = (...widths) => widths.map((width) => ({ width }))
   return [
-    { sheet: 'By Table', data: byTableRows, stickyRowsCount: 1, columns: w(9, 6, 10, 16, 16, 12, 36, 30, 20, 8, 11, 15, 30, 16, 24) },
+    { sheet: 'By Table', data: byTableRows, stickyRowsCount: 1, columns: w(9, 6, 13, 10, 16, 16, 12, 36, 30, 20, 8, 11, 15, 30, 16, 24) },
     { sheet: 'Guests A-Z', data: azRows, stickyRowsCount: 1, columns: w(18, 18, 12, 40, 10, 6) },
     { sheet: 'Table Summary', data: summaryRows, stickyRowsCount: 1, columns: w(9, 10, 9, 8, 7, 70, 30) },
   ]
