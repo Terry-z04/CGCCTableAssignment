@@ -25,9 +25,11 @@ Stack: React + Vite → **Render static site (free)**, data + login + live sync 
      ('you@example.com', 'Your Name');      -- lower-case emails
    ```
    To remove someone: `delete from public.team_members where email = '…';`
-5. **Authentication → Users → Invite user** for each person on that list. They get an email, click it, land on the app and choose their own password. (Or *Add user* with a password you share yourself.)
+5. **Create the logins.** Pick one:
+   - **No email needed (simplest):** Authentication → Users → **Add user → Create new user**, type a temporary password and tick **Auto Confirm User**. Send each person their password privately; they sign in and use **Change password** (top-right) to pick their own.
+   - **Invite emails:** needs custom SMTP (see *Email* below), then **Invite user**.
 6. **Authentication → URL Configuration**: set **Site URL** to your Render address (e.g. `https://cgcc-chicago-table-assignment.onrender.com`) and add it under **Redirect URLs** (plus `http://localhost:5173/**` if you test locally). Supabase's default is `http://localhost:3000`, which is why an unconfigured invite opens a "site can't be reached" page.
-7. **Authentication → Emails**: replace the **Invite user** and **Reset password** templates with [`supabase/email-templates/`](supabase/email-templates/). These links don't use up the one-time token until the person clicks a button in the app, so corporate email scanners (Outlook Safe Links, Defender) can't burn the invite before it's opened.
+7. *(Only if you set up SMTP)* **Authentication → Emails**: use the templates in [`supabase/email-templates/`](supabase/email-templates/) for **Invite user** and **Reset password**. Their links aren't used up until the person clicks a button in the app, so email scanners (Outlook Safe Links, Defender) can't burn them.
 8. **Project Settings → API**: copy the **Project URL** and the **anon / publishable** key.
 
 > ⚠️ Only the anon/publishable key goes in the app. Never use the `service_role`/secret key in `VITE_…` variables or commit any `.env` file — copy `.env.example` to `.env.local` instead.
@@ -69,10 +71,23 @@ npm run dev
 | `guests` | name, Chinese name, affiliation, title, email, phone, category, pending, VIP cocktail, members meeting, `table_id`, `seat` |
 | `import_batches` / `import_rows` | staged imports waiting for review |
 
+## Email (optional)
+
+Supabase's built-in mailer is for testing only: it sends just a few emails per hour, only to members of your Supabase organization, and doesn't allow custom templates. For invite and "Forgot password?" emails to reach volunteers, add a sender under **Authentication → Emails → SMTP Settings**, for example:
+
+| Provider | Host / port | Notes |
+|---|---|---|
+| Brevo (free, 300/day) | `smtp-relay.brevo.com` / `587` | Verify one sender address; username = Brevo login, password = an SMTP key |
+| Gmail / Google Workspace | `smtp.gmail.com` / `465` | Needs 2-step verification + an **app password** |
+| Resend (free, 100/day) | `smtp.resend.com` / `465` | Needs DNS records on a domain you control |
+
+Use a CGCC Chicago mailbox as the sender. The SMTP password goes **only** into the Supabase dashboard — never into this repo, a `.env` file, or chat.
+
 ## Troubleshooting sign-in
 
 | Symptom | Fix |
 |---|---|
 | Invite opens `localhost:3000` / "site can't be reached" | Set **Site URL** (step 6), then resend the invite. |
 | `error_code=otp_expired` / "Email link is invalid or has expired" | The link was already used (often by an email scanner, or a first click that went to localhost) or is older than the expiry. Use the step-7 templates, then **resend** the invite (Users → ⋯ → Send invitation / magic link) or use *Forgot password?*. |
+| Invite email never arrives | Built-in mailer only emails your Supabase org members — set up SMTP, or create the user with a password instead. |
 | Signed in but "Access pending" | Add the email (lower-case) to `public.team_members`. |

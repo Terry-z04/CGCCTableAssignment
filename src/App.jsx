@@ -7,11 +7,13 @@ import ListPage from './pages/ListPage.jsx'
 import GuestModal from './components/GuestModal.jsx'
 import ImportModal from './components/ImportModal.jsx'
 import AuthWall from './components/AuthWall.jsx'
+import ChangePasswordModal from './components/ChangePasswordModal.jsx'
 
 function Shell({ session }) {
   const { loading, error, batches, reload } = useData()
   const [guestModal, setGuestModal] = useState(null) // {} for new, guest for edit
   const [importModal, setImportModal] = useState(null) // { batch? }
+  const [pwModal, setPwModal] = useState(false)
   const pending = batches[0]
 
   return (
@@ -34,6 +36,7 @@ function Shell({ session }) {
           {session && (
             <span className="user">
               {session.user.email}
+              <button className="link" onClick={() => setPwModal(true)}>Change password</button>
               <button className="link" onClick={() => supabase.auth.signOut()}>Sign out</button>
             </span>
           )}
@@ -60,6 +63,7 @@ function Shell({ session }) {
       </main>
 
       {guestModal && <GuestModal guest={guestModal.id ? guestModal : null} onClose={() => setGuestModal(null)} />}
+      {pwModal && <ChangePasswordModal onClose={() => setPwModal(false)} />}
       {importModal && <ImportModal batch={importModal.batch} onClose={() => { setImportModal(null); reload() }} />}
     </div>
   )
