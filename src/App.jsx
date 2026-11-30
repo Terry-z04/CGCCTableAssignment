@@ -8,12 +8,14 @@ import GuestModal from './components/GuestModal.jsx'
 import ImportModal from './components/ImportModal.jsx'
 import AuthWall from './components/AuthWall.jsx'
 import ChangePasswordModal from './components/ChangePasswordModal.jsx'
+import HistoryModal from './components/HistoryModal.jsx'
 
 function Shell({ session }) {
   const { loading, error, batches, reload } = useData()
   const [guestModal, setGuestModal] = useState(null) // {} for new, guest for edit
   const [importModal, setImportModal] = useState(null) // { batch? }
   const [pwModal, setPwModal] = useState(false)
+  const [historyOpen, setHistoryOpen] = useState(false)
   const pending = batches[0]
 
   return (
@@ -31,6 +33,7 @@ function Shell({ session }) {
           <NavLink to="/tables">Table list</NavLink>
         </nav>
         <div className="top-actions">
+          <button className="btn btn-sm" onClick={() => setHistoryOpen(true)}>History</button>
           <button className="btn btn-sm" onClick={() => setImportModal({})}>Import list</button>
           <button className="btn btn-sm btn-primary" onClick={() => setGuestModal({})}>+ Add guest</button>
           {session && (
@@ -63,6 +66,7 @@ function Shell({ session }) {
       </main>
 
       {guestModal && <GuestModal guest={guestModal.id ? guestModal : null} onClose={() => setGuestModal(null)} />}
+      {historyOpen && <HistoryModal onClose={() => setHistoryOpen(false)} />}
       {pwModal && <ChangePasswordModal onClose={() => setPwModal(false)} />}
       {importModal && <ImportModal batch={importModal.batch} onClose={() => { setImportModal(null); reload() }} />}
     </div>

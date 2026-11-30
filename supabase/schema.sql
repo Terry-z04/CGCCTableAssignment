@@ -81,6 +81,23 @@ create trigger tables_touch before update on public.event_tables
   for each row execute function public.touch_updated_at();
 
 -- ─────────────────────────────────────────────────────────────
+-- Version history: a full snapshot of the seating (guests + tables).
+-- Taken automatically before every import is applied and before any restore,
+-- and on demand ("Save version" in the app). Restoring is one transaction.
+-- ─────────────────────────────────────────────────────────────
+create table if not exists public.seating_versions (
+  id            uuid primary key default gen_random_uuid(),
+  label         text not null,
+  reason        text not null default 'manual' check (reason in ('manual', 'import', 'restore')),
+  created_by    text default lower(coalesce(auth.jwt() ->> 'email', '')),
+  created_at    timestamptz not null default now(),
+  guest_count   int not null default 0,
+  seated_count  int not null default 0,
+  data          jsonb not null            -- { "guests": [...], "tables": [...] }
+);
+create index if not exists seating_versions_created_idx on public.seating_versions (created_at desc);
+
+-- ─────────────────────────────────────────────────────────────
 -- Sign-in wall: team allow-list
 -- Only signed-in users whose email is listed here can read or change anything.
 -- Even if someone gets an account (e.g. sign-ups left on), they see no data.
@@ -110,17 +127,74 @@ alter table public.event_tables   enable row level security;
 alter table public.guests         enable row level security;
 alter table public.import_batches enable row level security;
 alter table public.import_rows    enable row level security;
+alter table public.seating_versions enable row level security;
 
 do $$
 declare t text;
 begin
-  foreach t in array array['event_tables','guests','import_batches','import_rows'] loop
+  foreach t in array array['event_tables','guests','import_batches','import_rows','seating_versions'] loop
     execute format('drop policy if exists "team full access" on public.%I', t);
     execute format('drop policy if exists "team members only" on public.%I', t);
     execute format('create policy "team members only" on public.%I for all to authenticated using (public.is_team_member()) with check (public.is_team_member())', t);
     execute format('revoke all on public.%I from anon', t);
   end loop;
 end $$;
+
+-- Version functions (run with the caller's rights, so the team-only rules above still apply)
+create or replace function public.create_seating_version(p_label text, p_reason text default 'manual')
+returns uuid language plpgsql security invoker set search_path = public as $$
+declare v_id uuid;
+begin
+  if not public.is_team_member() then raise exception 'not allowed'; end if;
+  insert into public.seating_versions (label, reason, guest_count, seated_count, data)
+  values (
+    p_label, p_reason,
+    (select count(*) from public.guests),
+    (select count(*) from public.guests where table_id is not null),
+    jsonb_build_object(
+      'guests', coalesce((select jsonb_agg(to_jsonb(g) order by g.created_at, g.id) from public.guests g), '[]'::jsonb),
+      'tables', coalesce((select jsonb_agg(to_jsonb(t) order by t.id) from public.event_tables t), '[]'::jsonb)
+    )
+  )
+  returning id into v_id;
+  return v_id;
+end $$;
+
+create or replace function public.restore_seating_version(p_id uuid)
+returns uuid language plpgsql security invoker set search_path = public as $$
+declare v jsonb; v_label text; v_backup uuid;
+begin
+  if not public.is_team_member() then raise exception 'not allowed'; end if;
+  select data, label into v, v_label from public.seating_versions where id = p_id;
+  if v is null then raise exception 'version not found'; end if;
+
+  -- keep what is there now, so a restore can itself be undone
+  v_backup := public.create_seating_version('Before restoring: ' || v_label, 'restore');
+
+  update public.event_tables t
+     set capacity = coalesce(s.capacity, t.capacity), notes = s.notes, label = coalesce(s.label, t.label)
+    from jsonb_to_recordset(v -> 'tables') as s(id text, label text, capacity int, notes text)
+   where s.id = t.id;
+
+  delete from public.guests where id is not null;
+  insert into public.guests (id, first_name, last_name, chinese_name, affiliation, job_title, email, phone,
+                             category, pending, vip_cocktail, members_meeting, table_id, seat, source, source_ref,
+                             notes, created_at, updated_at)
+  select s.id, s.first_name, s.last_name, s.chinese_name, coalesce(s.affiliation, ''), s.job_title, s.email, s.phone,
+         s.category, coalesce(s.pending, false), coalesce(s.vip_cocktail, false), coalesce(s.members_meeting, false),
+         case when exists (select 1 from public.event_tables t where t.id = s.table_id) then s.table_id end,
+         s.seat, s.source, s.source_ref, s.notes, coalesce(s.created_at, now()), now()
+    from jsonb_to_recordset(v -> 'guests') as s(
+      id uuid, first_name text, last_name text, chinese_name text, affiliation text, job_title text, email text,
+      phone text, category text, pending boolean, vip_cocktail boolean, members_meeting boolean, table_id text,
+      seat int, source text, source_ref text, notes text, created_at timestamptz);
+  return v_backup;
+end $$;
+
+revoke all on function public.create_seating_version(text, text) from public;
+revoke all on function public.restore_seating_version(uuid) from public;
+grant execute on function public.create_seating_version(text, text) to authenticated;
+grant execute on function public.restore_seating_version(uuid) to authenticated;
 
 -- Add the seating team (lower-case emails), e.g.:
 --   insert into public.team_members (email, name) values

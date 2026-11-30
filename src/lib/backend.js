@@ -114,6 +114,33 @@ const sb = {
       .update({ status, summary, resolved_at: new Date().toISOString() })
       .eq('id', id)
     if (error) throw error
+    // The staged copy holds contact details; drop it once the import is decided.
+    const { error: e2 } = await supabase.from('import_rows').delete().eq('batch_id', id)
+    if (e2) throw e2
+  },
+  async listVersions() {
+    const { data, error } = await supabase
+      .from('seating_versions')
+      .select('id,label,reason,created_by,created_at,guest_count,seated_count')
+      .order('created_at', { ascending: false })
+      .limit(200)
+    if (error) throw error
+    return data
+  },
+  async getVersion(id) {
+    const { data, error } = await supabase.from('seating_versions').select('*').eq('id', id).single()
+    if (error) throw error
+    return data
+  },
+  async createVersion(label, reason = 'manual') {
+    const { data, error } = await supabase.rpc('create_seating_version', { p_label: label, p_reason: reason })
+    if (error) throw error
+    return data
+  },
+  async restoreVersion(id) {
+    const { data, error } = await supabase.rpc('restore_seating_version', { p_id: id })
+    if (error) throw error
+    return data
   },
   subscribe(onChange) {
     const ch = supabase
@@ -198,6 +225,34 @@ const local = {
     db.batches = db.batches.map((b) => (b.id === id ? { ...b, status, summary } : b))
     delete db.rows[id]
     writeLocal(db)
+  },
+  async listVersions() {
+    return (readLocal().versions || []).map(({ data, ...v }) => v)
+  },
+  async getVersion(id) {
+    return (readLocal().versions || []).find((v) => v.id === id)
+  },
+  async createVersion(label, reason = 'manual') {
+    const db = readLocal()
+    const v = {
+      id: uid(), label, reason, created_by: 'demo', created_at: new Date().toISOString(),
+      guest_count: db.guests.length, seated_count: db.guests.filter((g) => g.table_id).length,
+      data: { guests: db.guests, tables: db.tables },
+    }
+    db.versions = [v, ...(db.versions || [])]
+    writeLocal(db)
+    return v.id
+  },
+  async restoreVersion(id) {
+    const v = (readLocal().versions || []).find((x) => x.id === id)
+    if (!v) throw new Error('version not found')
+    const backup = await local.createVersion('Before restoring: ' + v.label, 'restore')
+    const db = readLocal()
+    const snapTables = new Map(v.data.tables.map((t) => [t.id, t]))
+    db.tables = db.tables.map((t) => (snapTables.has(t.id) ? { ...t, capacity: snapTables.get(t.id).capacity, notes: snapTables.get(t.id).notes } : t))
+    db.guests = v.data.guests
+    writeLocal(db)
+    return backup
   },
   subscribe(onChange) {
     const h = (e) => { if (e.key === LS_KEY) onChange() }

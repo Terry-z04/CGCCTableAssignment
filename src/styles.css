@@ -214,6 +214,13 @@ main { flex: 1; min-height: 0; }
 /* Modals */
 .modal-backdrop { position: fixed; inset: 0; background: rgba(20,33,61,.45); display: grid; place-items: center; z-index: 50; padding: 20px; }
 .modal { background: #fff; border-radius: 14px; width: min(640px, 100%); max-height: calc(100vh - 40px); display: flex; flex-direction: column; box-shadow: 0 20px 50px rgba(0,0,0,.25); }
+.history-save { display: flex; gap: 8px; padding: 4px 20px 12px; border-bottom: 1px solid var(--line); }
+.history-table th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .4px; color: var(--muted); padding: 6px 8px; }
+.nowrap { white-space: nowrap; }
+.right { text-align: right; }
+.restore-summary { display: flex; gap: 18px; padding: 10px 12px; background: var(--bg); border-radius: 8px; }
+.restore-summary b { font-size: 18px; margin-right: 4px; }
+.restore-list { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.7; }
 .modal-narrow { width: min(420px, 100%); }
 form.modal .login-form label { font-size: 12px; }
 .modal-wide { width: min(980px, 100%); height: calc(100vh - 60px); }

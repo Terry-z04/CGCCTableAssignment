@@ -8,6 +8,7 @@ Seating tool for the **CGCC Chicago Annual Gala** (Crystal Ballroom, Dec 8 2026)
 - **Add / edit guests** from anywhere.
 - **Imports with review**: load the Google Sheet export or any `.xlsx`/`.csv`. Nothing is overwritten automatically — a pop-up lists new guests, changed details and seat conflicts, and you choose *keep app* or *use file* per field.
 - Several people can assign at once; changes appear live for everyone.
+- **Version history**: the whole seating is saved automatically before every import (and before any restore); *History* lets you compare, download as CSV, or restore any version. You can also save a named version by hand, e.g. before sending the list to the venue.
 - **Sign-in wall**: email + password, forgot-password and invite links; only emails on the team allow-list can see or change anything.
 
 Stack: React + Vite → **Render static site (free)**, data + login + live sync on **Supabase (free tier)**.
@@ -17,7 +18,7 @@ Stack: React + Vite → **Render static site (free)**, data + login + live sync 
 ## 1. Supabase (≈5 min)
 
 1. Create a project at [supabase.com](https://supabase.com) (free plan).
-2. **SQL Editor → New query** → paste [`supabase/schema.sql`](supabase/schema.sql) → **Run**. This creates the tables (P1–P14, 15–46, L1, L2), security rules (signed-in users only) and live updates.
+2. **SQL Editor → New query** → paste [`supabase/schema.sql`](supabase/schema.sql) → **Run** (re-run it after pulling updates; it's safe to run again). This creates the tables (P1–P14, 15–46, L1, L2), security rules (signed-in users only) and live updates.
 3. **Authentication → Sign In / Providers**: turn **off** "Allow new users to sign up".
 4. **Team allow-list** — only emails listed here get past the sign-in wall (enforced by the database, so an account alone isn't enough). In the SQL Editor:
    ```sql
@@ -69,7 +70,8 @@ npm run dev
 |---|---|
 | `event_tables` | id (`P1`…`P14`, `15`…`46`, `L1`, `L2`), capacity, premium flag, notes |
 | `guests` | name, Chinese name, affiliation, title, email, phone, category, pending, VIP cocktail, members meeting, `table_id`, `seat` |
-| `import_batches` / `import_rows` | staged imports waiting for review |
+| `import_batches` / `import_rows` | staged imports waiting for review (row copies are deleted once applied or discarded) |
+| `seating_versions` | full snapshots of guests + tables for History / restore |
 
 ## Email (optional)
 

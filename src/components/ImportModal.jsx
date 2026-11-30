@@ -111,11 +111,13 @@ function ReviewStep({ batch, records, onClose }) {
       return { ...rest, ...place, source: 'import' }
     })
     await run(async () => {
+      // Snapshot first: if this fails, nothing is changed. Undo = restore this version in History.
+      const versionId = await backend.createVersion(`Before import: ${batch.label}`, 'import')
       await backend.deleteGuests([...removeSel])
       await backend.updateGuests(patches)
       await backend.insertGuests(inserts)
       await backend.resolveBatch(batch.id, 'applied', {
-        added: inserts.length, updated: patches.length, removed: removeSel.size, unchanged: result.unchanged,
+        added: inserts.length, updated: patches.length, removed: removeSel.size, unchanged: result.unchanged, version_id: versionId,
       })
     })
     setBusy(false)
@@ -227,7 +229,7 @@ function ReviewStep({ batch, records, onClose }) {
       <div className="modal-foot">
         <button className="btn btn-danger-ghost" onClick={dismiss} disabled={busy}>Discard import</button>
         <span className="grow" />
-        <span className="muted small">{addSel.size} to add · {overrideCount} overrides · {removeSel.size} to remove</span>
+        <span className="muted small">{addSel.size} to add · {overrideCount} overrides · {removeSel.size} to remove · current seating is saved to History first</span>
         <button className="btn" onClick={onClose}>Decide later</button>
         <button className="btn btn-primary" onClick={apply} disabled={busy}>{busy ? 'Applying…' : 'Apply selected'}</button>
       </div>

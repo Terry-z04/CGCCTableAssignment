@@ -1,10 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useData, displayName, affLabel } from '../lib/store.jsx'
-
-function csvEscape(v) {
-  const s = v === null || v === undefined ? '' : String(v)
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
-}
+import { downloadSeatingCsv } from '../lib/csv.js'
 
 export default function ListPage({ onEditGuest }) {
   const { tables, guests, stats } = useData()
@@ -32,19 +28,7 @@ export default function ListPage({ onEditGuest }) {
       .filter((c) => !needle || c.shown.length || c.title.toLowerCase().includes(needle))
   }, [tables, guests, stats, showEmpty, kind, needle])
 
-  const exportCsv = () => {
-    const header = ['Table', 'Seat', 'First Name', 'Last Name', 'Chinese Name', 'Affiliation', 'Job Title', 'Category', 'Pending', 'Email', 'Phone']
-    const order = new Map(tables.map((t, i) => [t.id, i]))
-    const rows = guests.slice().sort((a, b) => (order.get(a.table_id) ?? 999) - (order.get(b.table_id) ?? 999) || (a.seat ?? 99) - (b.seat ?? 99))
-      .map((g) => [g.table_id || '', g.seat || '', g.first_name, g.last_name, g.chinese_name, g.affiliation, g.job_title, g.category, g.pending ? 'Y' : '', g.email, g.phone])
-    const csv = [header, ...rows].map((r) => r.map(csvEscape).join(',')).join('\n')
-    const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' })
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(blob)
-    a.download = `cgcc-chicago-gala-seating-${new Date().toISOString().slice(0, 10)}.csv`
-    a.click()
-    URL.revokeObjectURL(a.href)
-  }
+  const exportCsv = () => downloadSeatingCsv(guests, tables)
 
   return (
     <div className="list-page">
