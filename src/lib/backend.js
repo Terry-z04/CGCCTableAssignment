@@ -70,7 +70,7 @@ export function displayNameFor(session, profile) {
 }
 
 const GUEST_COLS = [
-  'first_name', 'last_name', 'chinese_name', 'affiliation', 'original_company', 'list_owner', 'job_title', 'email', 'phone',
+  'first_name', 'last_name', 'chinese_name', 'affiliation', 'original_company', 'list_owner', 'attending_dinner', 'job_title', 'email', 'phone',
   'category', 'pending', 'vip_cocktail', 'members_meeting', 'table_id', 'seat', 'source', 'source_ref', 'notes',
 ]
 
@@ -78,6 +78,7 @@ export function pickGuestFields(obj) {
   const out = {}
   for (const k of GUEST_COLS) if (obj[k] !== undefined) out[k] = obj[k] === '' ? null : obj[k]
   if (out.affiliation === null) out.affiliation = ''
+  if (out.attending_dinner === null) delete out.attending_dinner
   return out
 }
 

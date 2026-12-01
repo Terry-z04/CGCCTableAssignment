@@ -20,7 +20,7 @@ const head = (labels) => labels.map((l) => ({ value: l, ...HEADER }))
 const fullName = (g) => [g.first_name, g.last_name].filter(Boolean).join(' ')
 
 function tableType(t) {
-  if (!t) return 'Unseated'
+  if (!t) return ''
   if (t.kind === 'long') return 'Long'
   return t.is_premium ? 'Premium' : 'Round'
 }
@@ -52,10 +52,11 @@ export function buildSeatingSheets(guests, tables) {
     'No seat #': { fontWeight: 'bold', color: '#b45309' },
     'Same seat #': { fontWeight: 'bold', color: '#d92d20' },
     'Over capacity': { fontWeight: 'bold', color: '#d92d20', backgroundColor: OVER_FILL },
+    'Not at dinner': { color: '#667085', backgroundColor: '#f2f4f7' },
     Unseated: { fontWeight: 'bold', color: '#d92d20', backgroundColor: UNSEATED_FILL },
   }
   const row = (t, tableLabel, seat, status, g, firstOfTable) => {
-    const tableFill = !t ? UNSEATED_FILL : t.is_premium ? PREMIUM_FILL : undefined
+    const tableFill = !t ? (status === 'Not at dinner' ? '#f2f4f7' : UNSEATED_FILL) : t.is_premium ? PREMIUM_FILL : undefined
     const rowFill = status === 'OPEN' ? OPEN_FILL : undefined
     const border = firstOfTable ? { topBorderStyle: 'medium', topBorderColor: '#1a2340' } : {}
     const cells = [
@@ -95,9 +96,15 @@ export function buildSeatingSheets(guests, tables) {
     for (const g of extra) push(g.seat ?? null, g.seat ? 'Over capacity' : 'No seat #', g)
   }
   let firstUnseated = true
-  for (const g of guests.filter((x) => !x.table_id || !byId.has(x.table_id)).sort(cmpGuest)) {
+  for (const g of guests.filter((x) => (!x.table_id || !byId.has(x.table_id)) && x.attending_dinner !== false).sort(cmpGuest)) {
     byTableRows.push(row(null, 'Unseated', null, 'Unseated', g, firstUnseated))
     firstUnseated = false
+  }
+  // On the guest list but not at the gala dinner: listed last, no table
+  let firstOff = true
+  for (const g of guests.filter((x) => !x.table_id && x.attending_dinner === false).sort(cmpGuest)) {
+    byTableRows.push(row(null, 'No dinner', null, 'Not at dinner', g, firstOff))
+    firstOff = false
   }
 
   // 2. Guests A-Z — for the check-in desk
@@ -112,7 +119,7 @@ export function buildSeatingSheets(guests, tables) {
     ...az.map((g) => [
       txt(g.last_name || (!g.first_name ? 'TBD' : '')), txt(g.first_name), txt(g.chinese_name), txt(g.affiliation),
       txt(g.original_company), { ...txt(g.vip_cocktail ? '★' : ''), color: '#b08a00' }, ownerCell(g),
-      { ...txt(g.table_id || 'Unseated'), fontWeight: 'bold' }, num(g.seat),
+      { ...txt(g.table_id || (g.attending_dinner === false ? 'Not at dinner' : 'Unseated')), fontWeight: 'bold' }, num(g.seat),
     ]),
   ]
 
@@ -132,7 +139,8 @@ export function buildSeatingSheets(guests, tables) {
         txt(companies), txt(t.notes),
       ]
     }),
-    [txt('Unseated'), txt(''), num(null), num(guests.filter((g) => !g.table_id).length), num(null), txt(''), txt('')],
+    [txt('Unseated'), txt(''), num(null), num(guests.filter((g) => !g.table_id && g.attending_dinner !== false).length), num(null), txt(''), txt('')],
+    [txt('Not at dinner'), txt(''), num(null), num(guests.filter((g) => !g.table_id && g.attending_dinner === false).length), num(null), txt(''), txt('')],
   ]
 
   const w = (...widths) => widths.map((width) => ({ width }))

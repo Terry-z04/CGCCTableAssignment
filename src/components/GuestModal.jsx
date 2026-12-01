@@ -7,14 +7,14 @@ import { findSimilarGuests, findTbdSeats, normName } from '../lib/similar.js'
 
 const EMPTY = {
   first_name: '', last_name: '', chinese_name: '', affiliation: '', job_title: '', email: '', phone: '',
-  original_company: '', list_owner: '', category: '', pending: false, vip_cocktail: false, members_meeting: false, table_id: '', notes: '',
+  original_company: '', list_owner: '', category: '', pending: false, attending_dinner: true, vip_cocktail: false, members_meeting: false, table_id: '', notes: '',
 }
 const CATEGORIES = ['Sponsor', 'Member', 'Chinese Delegation', 'Press', 'Special guest', 'Eventbrite Registrant', 'Exhibitor', 'Staff', 'Volunteer', 'Photographer']
 
 export default function GuestModal({ guest, onClose, onOpenGuest }) {
   const { guests, tables, stats, addGuest, updateGuest, deleteGuests } = useData()
   const isNew = !guest?.id
-  const [f, setF] = useState(() => ({ ...EMPTY, ...(guest || {}), table_id: guest?.table_id || '' }))
+  const [f, setF] = useState(() => ({ ...EMPTY, ...(guest || {}), table_id: guest?.table_id || '', attending_dinner: guest?.attending_dinner !== false }))
   const set = (k) => (e) => setF((s) => ({ ...s, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }))
 
   const affiliations = useMemo(() => [...new Set(guests.map((g) => g.affiliation).filter(Boolean))].sort(), [guests])
@@ -33,9 +33,9 @@ export default function GuestModal({ guest, onClose, onOpenGuest }) {
   )
   const named = !!(f.first_name.trim() || f.last_name.trim())
   const tbdSeats = useMemo(
-    () => (isNew && named ? findTbdSeats(f.affiliation, guests) : []),
+    () => (isNew && named && f.attending_dinner !== false ? findTbdSeats(f.affiliation, guests) : []),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [isNew, named, f.affiliation, guests],
+    [isNew, named, f.affiliation, f.attending_dinner, guests],
   )
   const [asking, setAsking] = useState(false) // submit pressed while a possible duplicate is shown
   useEffect(() => { setAsking(false) }, [identity])
@@ -45,7 +45,8 @@ export default function GuestModal({ guest, onClose, onOpenGuest }) {
     first_name: f.first_name.trim(), last_name: f.last_name.trim(), chinese_name: (f.chinese_name || '').trim(),
     affiliation: f.affiliation.trim(), original_company: (f.original_company || '').trim(), list_owner: (f.list_owner || '').trim(), job_title: (f.job_title || '').trim(), email: (f.email || '').trim().toLowerCase(), phone: (f.phone || '').trim(),
     category: (f.category || '').trim(), pending: f.pending, vip_cocktail: f.vip_cocktail, members_meeting: f.members_meeting,
-    table_id: f.table_id || null, notes: f.notes?.trim() || '',
+    attending_dinner: f.attending_dinner !== false,
+    table_id: f.attending_dinner === false ? null : f.table_id || null, notes: f.notes?.trim() || '',
   })
 
   const fillTbd = async (tbd) => {
@@ -98,8 +99,8 @@ export default function GuestModal({ guest, onClose, onOpenGuest }) {
           <label>Email<input className="input" type="email" value={f.email || ''} onChange={set('email')} /></label>
           <label>Phone<input className="input" value={f.phone || ''} onChange={set('phone')} /></label>
           <label>Table
-            <select className="input" value={f.table_id} onChange={set('table_id')}>
-              <option value="">Not seated</option>
+            <select className="input" value={f.attending_dinner === false ? '' : f.table_id} onChange={set('table_id')} disabled={f.attending_dinner === false}>
+              <option value="">{f.attending_dinner === false ? 'Not at dinner — no table' : 'Not seated'}</option>
               {tables.map((t) => {
                 const n = (stats.byTable.get(t.id) || []).filter((g) => g.id !== guest?.id).length
                 return <option key={t.id} value={t.id}>{t.id} — {t.capacity - n} open</option>
@@ -142,6 +143,7 @@ export default function GuestModal({ guest, onClose, onOpenGuest }) {
           </div>
         )}
         <div className="checks">
+          <label title="Untick for guests who come to the event but not the gala dinner: they stay on the guest list without a table"><input type="checkbox" checked={f.attending_dinner !== false} onChange={set('attending_dinner')} /> Attending gala dinner</label>
           <label><input type="checkbox" checked={!!f.pending} onChange={set('pending')} /> Pending confirmation</label>
           <label><input type="checkbox" checked={!!f.vip_cocktail} onChange={set('vip_cocktail')} /> <span className="vip">★</span> VIP cocktail (VIP)</label>
           <label><input type="checkbox" checked={!!f.members_meeting} onChange={set('members_meeting')} /> Members meeting</label>

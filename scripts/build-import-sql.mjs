@@ -51,8 +51,8 @@ const label = `${owner ? owner + "'s list · " : ''}${path.basename(file)} · ${
 let sql = `-- Generated ${new Date().toISOString()} from ${label}\n-- ${records.length} guests (${skipped} empty rows skipped)\n-- CONTAINS PERSONAL DATA — do not commit.\nbegin;\n`
 if (direct) {
   sql += `-- Direct load: only for an empty guest list\ndo $$ begin if exists (select 1 from public.guests) then raise exception 'guests table is not empty – use the staged import instead'; end if; end $$;\n`
-  sql += 'insert into public.guests (first_name,last_name,chinese_name,affiliation,original_company,list_owner,job_title,email,phone,category,pending,vip_cocktail,members_meeting,table_id,seat,source,source_ref) values\n'
-  sql += records.map((r) => `(${[q(r.first_name), q(r.last_name), q(r.chinese_name), `'${(r.affiliation || '').replace(/'/g, "''")}'`, q(r.original_company), q(r.list_owner), q(r.job_title), q(r.email), q(r.phone), q(r.category), b(r.pending), b(r.vip_cocktail), b(r.members_meeting), q(r.table_id), n(r.seat), q('import'), q(r.source_ref)].join(',')})`).join(',\n')
+  sql += 'insert into public.guests (first_name,last_name,chinese_name,affiliation,original_company,list_owner,attending_dinner,job_title,email,phone,category,pending,vip_cocktail,members_meeting,table_id,seat,source,source_ref) values\n'
+  sql += records.map((r) => `(${[q(r.first_name), q(r.last_name), q(r.chinese_name), `'${(r.affiliation || '').replace(/'/g, "''")}'`, q(r.original_company), q(r.list_owner), b(r.attending_dinner !== false), q(r.job_title), q(r.email), q(r.phone), q(r.category), b(r.pending), b(r.vip_cocktail), b(r.members_meeting), q(r.table_id), n(r.seat), q('import'), q(r.source_ref)].join(',')})`).join(',\n')
   sql += ';\n'
 } else {
   sql += `with b as (insert into public.import_batches (label, source, row_count) values (${q(label)}, 'cowork', ${records.length}) returning id)\n`

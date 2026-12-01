@@ -6,7 +6,7 @@ import { pickSheet, parseGuestRows, findHeader, applyBatchOptions } from '../lib
 import { reconcile, FIELD_LABELS } from '../lib/reconcile.js'
 
 const fmt = (field, v) => {
-  if (field === 'pending') return v ? 'Yes' : 'No'
+  if (field === 'pending' || field === 'attending_dinner') return v ? 'Yes' : 'No'
   if (v === null || v === undefined || v === '') return '—'
   return String(v)
 }
@@ -93,13 +93,13 @@ function ReviewStep({ batch, records, onClose }) {
   const { guests, tables, run } = useData()
   // Frozen when the pop-up opens so live updates don't reshuffle the rows being reviewed
   const [result] = useState(() => reconcile(records, guests))
-  // People marked "Members Meeting only" aren't dinner guests, so they start unticked
-  const notDinner = (r) => r.dinner === false || /members meeting only/i.test(r.category || '')
+  // Not at the gala dinner ("Gala Dinner" = No, or "Members Meeting only"): added to the guest list, never seated
+  const notDinner = (r) => r.attending_dinner === false || r.dinner === false || /members meeting only/i.test(r.category || '')
   // Possible duplicates: 'link' = same person as the existing guest, 'new' = add anyway, 'skip' = leave out
   const [dupAction, setDupAction] = useState(() => Object.fromEntries(result.added.map((r, i) => [i,
     // a repeat row in the same file is skipped only when it's the same name AND the same company
     !r.possibleDupe ? 'new' : r.possibleDupe.inFile ? (r.possibleDupe.score >= 110 ? 'skip' : 'new') : r.possibleDupe.defaultLink ? 'link' : 'new'])))
-  const [addSel, setAddSel] = useState(() => new Set(result.added.map((r, i) => (notDinner(r) ? -1 : i)).filter((i) => i >= 0)))
+  const [addSel, setAddSel] = useState(() => new Set(result.added.map((_, i) => i)))
   const dupCount = result.added.filter((r) => r.possibleDupe).length
   const [choices, setChoices] = useState(() => {
     const c = {}
@@ -127,6 +127,7 @@ function ReviewStep({ batch, records, onClose }) {
         if (choices[`${i}:${d.field}`] !== 'file') continue
         if (d.field === 'table_id') Object.assign(patch, occ.place(ch.guest.id, d.file, d.fileSeat))
         else patch[d.field] = d.file
+        if (d.field === 'attending_dinner' && d.file === false) Object.assign(patch, occ.place(ch.guest.id, null))
       }
       if (Object.keys(patch).length > 1) patches.push(patch)
     })
@@ -141,9 +142,10 @@ function ReviewStep({ batch, records, onClose }) {
       if (Object.keys(patch).length > 1) patches.push(patch)
     })
     const inserts = result.added.filter((_, i) => addSel.has(i) && (dupAction[i] || 'new') === 'new').map((r, i) => {
-      const place = r.table_id ? occ.place(`__new${i}`, r.table_id, r.seat) : { table_id: null, seat: null }
+      const dinnerOk = !notDinner(r)
+      const place = r.table_id && dinnerOk ? occ.place(`__new${i}`, r.table_id, r.seat) : { table_id: null, seat: null }
       const { row_num, possibleDupe, dinner, ...rest } = r
-      return { ...rest, ...place, source: 'import' }
+      return { ...rest, attending_dinner: dinnerOk, ...place, source: 'import' }
     })
     await run(async () => {
       // Snapshot first: if this fails, nothing is changed. Undo = restore this version in History.
@@ -232,7 +234,7 @@ function ReviewStep({ batch, records, onClose }) {
                     <td><input type="checkbox" checked={addSel.has(i)} onChange={() => setAddSel((s) => { const n = new Set(s); n.has(i) ? n.delete(i) : n.add(i); return n })} /></td>
                     <td><b>{recName(r)}</b>{r.chinese_name ? ` ${r.chinese_name}` : ''}</td>
                     <td>{affLabel(r.affiliation)}{r.original_company ? <span className="muted small"> ({r.original_company})</span> : ''}</td>
-                    <td>{r.category}{r.pending ? ' (pending)' : ''}{notDinner(r) ? <span className="muted small"> · not at dinner?</span> : ''}</td>
+                    <td>{r.category}{r.pending ? ' (pending)' : ''}{notDinner(r) ? <span className="pill pill-nodinner" title="Added to the guest list without a table"> not at dinner</span> : ''}</td>
                     <td>{r.table_id ? <span className="chip">{r.table_id}{r.seat ? `-${r.seat}` : ''}</span> : <span className="muted">no table</span>}</td>
                     <td className="dupe-cell">
                       {r.possibleDupe && (() => {

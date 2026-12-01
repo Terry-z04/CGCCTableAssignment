@@ -334,3 +334,7 @@ form.modal label { display: flex; flex-direction: column; gap: 4px; font-size: 1
 .dupe-cell { min-width: 260px; }
 .dupe-pick { display: flex; flex-direction: column; gap: 4px; }
 .dupe-label { font-size: 12px; color: #8a4b00; background: var(--amber-soft); border-radius: 6px; padding: 2px 6px; }
+
+/* Not attending the gala dinner */
+.pill-nodinner { background: #f2f4f7; color: #667085; border-color: #d0d5dd; white-space: nowrap; }
+.card-nodinner header { background: #f2f4f7; }

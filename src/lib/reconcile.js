@@ -14,6 +14,7 @@ export const FIELD_LABELS = {
   phone: 'Phone',
   category: 'Category',
   pending: 'Pending confirmation',
+  attending_dinner: 'Attending dinner',
   table_id: 'Table',
 }
 const TEXT_FIELDS = ['first_name', 'last_name', 'chinese_name', 'affiliation', 'original_company', 'job_title', 'email', 'phone', 'category']
@@ -82,6 +83,10 @@ export function reconcile(records, guests) {
     if (rec.list_owner && !same(rec.list_owner, match.list_owner)) {
       // Someone already on another person's list stays theirs unless you choose otherwise
       diffs.push({ field: 'list_owner', app: match.list_owner || '', file: rec.list_owner, defaultChoice: match.list_owner ? 'app' : 'file' })
+    }
+    // Only an explicit "No" in the file changes dinner attendance (a blank cell says nothing)
+    if (rec.attending_dinner === false && match.attending_dinner !== false) {
+      diffs.push({ field: 'attending_dinner', app: true, file: false, defaultChoice: match.table_id ? 'app' : 'file' })
     }
     if (!!rec.pending !== !!match.pending) {
       diffs.push({ field: 'pending', app: !!match.pending, file: !!rec.pending, defaultChoice: 'file' })

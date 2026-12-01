@@ -15,6 +15,7 @@ export const companyLine = (g) =>
     ? `${affLabel(g.affiliation)} (${g.original_company.trim()})`
     : affLabel(g.affiliation)
 export const isVip = (g) => !!g.vip_cocktail
+export const noDinner = (g) => g.attending_dinner === false
 
 /** Lowest free seat number at a table, given seats already taken. */
 function nextFreeSeat(taken, capacity) {
@@ -102,7 +103,8 @@ export function DataProvider({ children }) {
     for (const list of byTable.values()) list.sort((a, b) => (a.seat ?? 99) - (b.seat ?? 99) || displayName(a).localeCompare(displayName(b)))
     const seated = guests.filter((g) => g.table_id).length
     const capacity = tables.reduce((s, t) => s + t.capacity, 0)
-    return { byTable, seated, unseated: guests.length - seated, capacity }
+    const noDinner = guests.filter((g) => g.attending_dinner === false && !g.table_id).length
+    return { byTable, seated, unseated: guests.length - seated - noDinner, noDinner, capacity }
   }, [guests, tables])
 
   /**
@@ -144,11 +146,17 @@ export function DataProvider({ children }) {
   }), [guests, tables, run])
 
   const deleteGuests = useCallback((ids) => run(() => backend.deleteGuests(ids)), [run])
+  /** Plain field updates (no seat logic). */
+  const updateMany = useCallback((patches) => {
+    const byId = new Map(patches.map((p) => [p.id, p]))
+    setGuests((prev) => prev.map((g) => (byId.has(g.id) ? { ...g, ...byId.get(g.id) } : g)))
+    return backend.updateGuests(patches)
+  }, [])
   const updateTable = useCallback((id, patch) => run(() => backend.updateTable(id, patch)), [run])
 
   const value = {
     tables, guests, batches, loading, error, reload, tableById, stats,
-    assign, assignMany, addGuest, updateGuest, deleteGuests, updateTable, run,
+    assign, assignMany, updateMany, addGuest, updateGuest, deleteGuests, updateTable, run,
   }
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

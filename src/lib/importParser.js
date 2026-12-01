@@ -198,6 +198,8 @@ export function parseGuestRows(rows) {
       notes: commentNote,
       dinner: dinnerFlag(get(r, 'dinner')),
     }
+    // Not at the gala dinner: "Gala Dinner" = No, or "Members Meeting only". Stays on the guest list, never seated.
+    rec.attending_dinner = rec.dinner === false || /members meeting only/i.test(category) ? false : true
     // Skip rows that have nothing but a table code
     if (!rec.first_name && !rec.last_name && !rec.affiliation && !rec.email) {
       skipped++
@@ -230,7 +232,7 @@ export function applyBatchOptions(records, { owner = '', vip = false, assign = [
     const o = { ...r }
     if (owner) o.list_owner = owner
     if (vip) o.vip_cocktail = true
-    if (slots.length && (r.first_name || r.last_name) && !r.table_id && r.dinner !== false) {
+    if (slots.length && (r.first_name || r.last_name) && !r.table_id && r.attending_dinner !== false && r.dinner !== false) {
       const s = slots[n++]
       if (s) Object.assign(o, s, { source_ref: `${s.table_id}-${s.seat}` })
       else leftOver++

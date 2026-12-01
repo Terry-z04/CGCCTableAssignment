@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { useData, displayName, affKey, affLabel, isVip } from '../lib/store.jsx'
+import { useData, displayName, affKey, affLabel, isVip, noDinner } from '../lib/store.jsx'
 import VipStar from './Vip.jsx'
 import OwnerTag from './Owner.jsx'
 import { startDrag, clearDrag } from '../lib/drag.js'
@@ -7,7 +7,7 @@ import { startDrag, clearDrag } from '../lib/drag.js'
 export default function GuestPanel({ onAddGuest, onEditGuest, onAssign }) {
   const { guests, tables, stats } = useData()
   const [q, setQ] = useState('')
-  const [filter, setFilter] = useState('all') // all | unseated | seated
+  const [filter, setFilter] = useState('all') // all | unseated | seated | nodinner
   const [category, setCategory] = useState('')
   const [vipOnly, setVipOnly] = useState(false)
   const [owner, setOwner] = useState('')
@@ -25,7 +25,8 @@ export default function GuestPanel({ onAddGuest, onEditGuest, onAssign }) {
     const needle = q.trim().toLowerCase()
     const m = new Map()
     for (const g of guests) {
-      if (filter === 'unseated' && g.table_id) continue
+      if (filter === 'unseated' && (g.table_id || noDinner(g))) continue
+      if (filter === 'nodinner' && !noDinner(g)) continue
       if (filter === 'seated' && !g.table_id) continue
       if (category && g.category !== category) continue
       if (vipOnly && !isVip(g)) continue
@@ -41,7 +42,7 @@ export default function GuestPanel({ onAddGuest, onEditGuest, onAssign }) {
     const arr = [...m.values()]
     for (const grp of arr) grp.items.sort((a, b) => displayName(a).localeCompare(displayName(b)))
     // companies with someone still unseated first, then A–Z
-    const hasUnseated = (grp) => (grp.items.some((g) => !g.table_id) ? 0 : 1)
+    const hasUnseated = (grp) => (grp.items.some((g) => !g.table_id && !noDinner(g)) ? 0 : 1)
     arr.sort((a, b) => hasUnseated(a) - hasUnseated(b) || a.label.localeCompare(b.label))
     return arr
   }, [guests, q, filter, category, vipOnly, owner])
@@ -76,10 +77,11 @@ export default function GuestPanel({ onAddGuest, onEditGuest, onAssign }) {
           <span><b>{guests.length}</b> total</span>
           <span><b>{stats.seated}</b> seated</span>
           <span className={stats.unseated ? 'warn' : ''}><b>{stats.unseated}</b> unseated</span>
+          {stats.noDinner > 0 && <span title="On the guest list but not at the gala dinner"><b>{stats.noDinner}</b> no dinner</span>}
         </div>
         <input className="input" placeholder="Search name, company, table…" value={q} onChange={(e) => setQ(e.target.value)} />
         <div className="seg">
-          {[['unseated', 'Unseated'], ['seated', 'Seated'], ['all', 'All']].map(([k, l]) => (
+          {[['unseated', 'Unseated'], ['seated', 'Seated'], ['nodinner', 'No dinner'], ['all', 'All']].map(([k, l]) => (
             <button key={k} className={filter === k ? 'on' : ''} onClick={() => setFilter(k)}>{l}</button>
           ))}
         </div>
@@ -104,18 +106,19 @@ export default function GuestPanel({ onAddGuest, onEditGuest, onAssign }) {
 
       <div className="panel-list">
         {groups.length === 0 && (
-          <div className="empty">{guests.length ? (filter === 'unseated' ? 'Everyone is seated' : 'No matches') : 'No guests yet — import the RSVP sheet or add a guest.'}</div>
+          <div className="empty">{guests.length ? (filter === 'unseated' ? 'Everyone is seated' : filter === 'nodinner' ? 'Everyone is attending the dinner' : 'No matches') : 'No guests yet — import the RSVP sheet or add a guest.'}</div>
         )}
         {groups.map((grp) => {
           const allSel = grp.items.every((g) => selected.has(g.id))
           const someSel = !allSel && grp.items.some((g) => selected.has(g.id))
-          const unseated = grp.items.filter((g) => !g.table_id).length
+          const unseated = grp.items.filter((g) => !g.table_id && !noDinner(g)).length
+          const seatable = grp.items.filter((g) => !noDinner(g))
           const isCollapsed = collapsed.has(grp.key)
           return (
             <div key={grp.key} className="group">
               <div className="group-head" draggable
-                onDragStart={(e) => startDrag(e, grp.items.map((g) => g.id), `${grp.label} · ${grp.items.length}`)}
-                onDragEnd={clearDrag} title="Drag the whole group onto a table">
+                onDragStart={(e) => startDrag(e, seatable.map((g) => g.id), `${grp.label} · ${seatable.length}`)}
+                onDragEnd={clearDrag} title={seatable.length < grp.items.length ? 'Drag the group onto a table (guests not at dinner stay off the table)' : 'Drag the whole group onto a table'}>
                 <span className="grip" aria-hidden>⋮⋮</span>
                 <input type="checkbox" checked={allSel} ref={(el) => el && (el.indeterminate = someSel)} onChange={() => toggleGroup(grp)} aria-label={`Select ${grp.label}`} />
                 <button className="group-name" onClick={() => toggleCollapse(grp.key)}>
@@ -137,7 +140,9 @@ export default function GuestPanel({ onAddGuest, onEditGuest, onAssign }) {
                     <OwnerTag owner={g.list_owner} />
                     {g.pending && <span className="pill pill-pending" title="Pending confirmation">pending</span>}
                   </button>
-                  {g.table_id ? <span className="chip">{g.table_id}</span> : <span className="chip chip-none">—</span>}
+                  {g.table_id ? <span className="chip">{g.table_id}</span>
+                    : noDinner(g) ? <span className="pill pill-nodinner" title="On the guest list, not at the gala dinner">no dinner</span>
+                    : <span className="chip chip-none">—</span>}
                 </div>
               ))}
             </div>

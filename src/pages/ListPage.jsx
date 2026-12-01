@@ -16,7 +16,8 @@ export default function ListPage({ onEditGuest }) {
 
   const cards = useMemo(() => {
     const out = []
-    const unseated = guests.filter((g) => !g.table_id)
+    const unseated = guests.filter((g) => !g.table_id && g.attending_dinner !== false)
+    const offDinner = guests.filter((g) => !g.table_id && g.attending_dinner === false)
     if (unseated.length && (kind === 'all')) out.push({ id: '__none', title: 'Unseated', capacity: null, list: unseated.sort((a, b) => affLabel(a.affiliation).localeCompare(affLabel(b.affiliation))) })
     for (const t of tables) {
       if (kind === 'premium' && !t.is_premium) continue
@@ -26,6 +27,7 @@ export default function ListPage({ onEditGuest }) {
       if (!showEmpty && list.length === 0) continue
       out.push({ id: t.id, title: t.kind === 'long' ? t.label : `Table ${t.id}`, table: t, capacity: t.capacity, list })
     }
+    if (offDinner.length && kind === 'all') out.push({ id: '__nodinner', title: 'Not attending dinner', capacity: null, nodinner: true, list: offDinner.sort((a, b) => affLabel(a.affiliation).localeCompare(affLabel(b.affiliation))) })
     return out
       .map((c) => ({ ...c, shown: c.list.filter(match) }))
       .filter((c) => !needle || c.shown.length || c.title.toLowerCase().includes(needle))
@@ -54,7 +56,7 @@ export default function ListPage({ onEditGuest }) {
           const n = c.list.length
           const st = c.capacity == null ? 'none' : n > c.capacity ? 'over' : n === c.capacity ? 'full' : n === 0 ? 'empty' : 'partial'
           return (
-            <article key={c.id} className={`card card-${st} ${c.table?.is_premium ? 'card-premium' : ''}`}>
+            <article key={c.id} className={`card card-${st} ${c.table?.is_premium ? 'card-premium' : ''} ${c.nodinner ? 'card-nodinner' : ''}`}>
               <header>
                 <h3>{c.title}</h3>
                 <span className="count">

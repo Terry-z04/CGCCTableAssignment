@@ -6,13 +6,20 @@ import { useData } from '../lib/store.jsx'
 import MoveTableDialog from '../components/MoveTableDialog.jsx'
 
 export default function PlanPage({ onAddGuest, onEditGuest }) {
-  const { tables, stats, guests, assign, assignMany, tableById } = useData()
+  const { tables, stats, guests, assign, assignMany, updateMany, tableById } = useData()
   const [openTable, setOpenTable] = useState(null)
   const [tableMove, setTableMove] = useState(null) // { from, to }
 
   /** Assign with a capacity check. Returns false if the user cancelled. */
   const assignWithCheck = async (ids, tableId) => {
+    let extra = []
     if (tableId) {
+      const off = guests.filter((g) => ids.includes(g.id) && g.attending_dinner === false)
+      if (off.length) {
+        const names = off.slice(0, 4).map((g) => [g.first_name, g.last_name].filter(Boolean).join(' ') || 'TBD').join(', ') + (off.length > 4 ? '…' : '')
+        if (!confirm(`${names} ${off.length === 1 ? 'is' : 'are'} marked as not attending the dinner.\n\nSeat ${off.length === 1 ? 'them' : 'them all'} at ${tableId} and mark as attending?`)) return false
+        extra = off.map((g) => g.id)
+      }
       const t = tableById.get(tableId)
       const already = new Set((stats.byTable.get(tableId) || []).map((g) => g.id))
       const incoming = ids.filter((id) => !already.has(id)).length
@@ -22,6 +29,7 @@ export default function PlanPage({ onAddGuest, onEditGuest }) {
         if (!ok) return false
       }
     }
+    if (extra.length) await updateMany(extra.map((id) => ({ id, attending_dinner: true })))
     await assign(ids, tableId)
     return true
   }
@@ -62,7 +70,8 @@ export default function PlanPage({ onAddGuest, onEditGuest }) {
             <div><span>{stats.seated}</span>seated</div>
             <div><span>{open}</span>open seats</div>
             <div><span>{fullTables}/{tables.length}</span>tables full</div>
-            <div><span>{guests.length - stats.seated}</span>unseated</div>
+            <div><span>{stats.unseated}</span>unseated</div>
+            {stats.noDinner > 0 && <div><span>{stats.noDinner}</span>not at dinner</div>}
           </div>
           <div className="legend">
             <span><i className="lg lg-empty" />Empty</span>
