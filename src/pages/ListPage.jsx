@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import { useData, displayName, affLabel } from '../lib/store.jsx'
+import { useData, displayName, affLabel, companyLine, isVip } from '../lib/store.jsx'
+import VipStar from '../components/Vip.jsx'
 import { downloadSeatingCsv } from '../lib/csv.js'
 import { downloadSeatingExcel } from '../lib/excel.js'
 
@@ -10,7 +11,7 @@ export default function ListPage({ onEditGuest }) {
   const [kind, setKind] = useState('all') // all | premium | regular | long
 
   const needle = q.trim().toLowerCase()
-  const match = (g) => !needle || [g.first_name, g.last_name, g.chinese_name, g.affiliation, g.category].join(' ').toLowerCase().includes(needle)
+  const match = (g) => !needle || [g.first_name, g.last_name, g.chinese_name, g.affiliation, g.original_company, g.category].join(' ').toLowerCase().includes(needle)
 
   const cards = useMemo(() => {
     const out = []
@@ -55,7 +56,10 @@ export default function ListPage({ onEditGuest }) {
             <article key={c.id} className={`card card-${st} ${c.table?.is_premium ? 'card-premium' : ''}`}>
               <header>
                 <h3>{c.title}</h3>
-                <span className="count">{c.capacity == null ? `${n} guests` : `${n}/${c.capacity}`}</span>
+                <span className="count">
+                  {c.list.some(isVip) && <span className="vip-count" title="VIPs at this table">★ {c.list.filter(isVip).length}</span>}
+                  {c.capacity == null ? `${n} guests` : `${n}/${c.capacity}`}
+                </span>
               </header>
               {c.table?.notes && <div className="card-note">{c.table.notes}</div>}
               <ul>
@@ -64,9 +68,10 @@ export default function ListPage({ onEditGuest }) {
                     {c.capacity != null && <span className="seatno">{g.seat ?? '–'}</span>}
                     <span className="nm">
                       <span className={!g.first_name && !g.last_name ? 'tbd' : ''}>{displayName(g)}</span>
+                      <VipStar g={g} />
                       {g.chinese_name && <span className="cn">{g.chinese_name}</span>}
                     </span>
-                    <span className="aff">{affLabel(g.affiliation)}</span>
+                    <span className="aff">{companyLine(g)}</span>
                   </li>
                 ))}
                 {n === 0 && <li className="empty">No one yet</li>}

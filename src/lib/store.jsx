@@ -9,6 +9,12 @@ export const displayName = (g) => {
 export const isPlaceholder = (g) => !g.first_name && !g.last_name
 export const affKey = (s) => (s || '').trim().toLowerCase()
 export const affLabel = (s) => (s && s.trim()) || 'No affiliation'
+/** "BDO (Taft Law)" when the guest's own company differs from the hosting affiliation. */
+export const companyLine = (g) =>
+  g.original_company && g.original_company.trim().toLowerCase() !== (g.affiliation || '').trim().toLowerCase()
+    ? `${affLabel(g.affiliation)} (${g.original_company.trim()})`
+    : affLabel(g.affiliation)
+export const isVip = (g) => !!g.vip_cocktail
 
 /** Lowest free seat number at a table, given seats already taken. */
 function nextFreeSeat(taken, capacity) {
@@ -99,21 +105,27 @@ export function DataProvider({ children }) {
     return { byTable, seated, unseated: guests.length - seated, capacity }
   }, [guests, tables])
 
-  /** Assign (or unassign with tableId=null) a set of guests. */
-  const assign = useCallback((ids, tableId) => {
+  /**
+   * Move several guests, each to its own table (null = unseat). Everyone moving is lifted out
+   * first, so two tables can swap. A guest keeps their seat number when it's free at the new table.
+   */
+  const assignMany = useCallback((moves) => {
     const occ = makeOccupancy(guests, tables)
-    const patches = []
-    for (const id of ids) {
-      const g = guests.find((x) => x.id === id)
-      if (!g || (g.table_id === tableId && (tableId === null || g.seat))) continue
-      const p = occ.place(id, tableId)
-      patches.push({ id, ...p })
-    }
-    if (!patches.length) return
+    const byGuest = new Map(guests.map((g) => [g.id, g]))
+    const todo = moves.filter(({ id, tableId }) => {
+      const g = byGuest.get(id)
+      return g && !(g.table_id === (tableId || null) && (tableId === null || g.seat))
+    })
+    if (!todo.length) return
+    for (const { id } of todo) occ.place(id, null)
+    const patches = todo.map(({ id, tableId, seat }) => ({ id, ...occ.place(id, tableId || null, seat ?? byGuest.get(id).seat) }))
     const byId = new Map(patches.map((p) => [p.id, p]))
     setGuests((prev) => prev.map((g) => (byId.has(g.id) ? { ...g, ...byId.get(g.id) } : g)))
     return run(() => backend.updateGuests(patches))
   }, [guests, tables, run])
+
+  /** Assign (or unassign with tableId=null) a set of guests. */
+  const assign = useCallback((ids, tableId) => assignMany(ids.map((id) => ({ id, tableId }))), [assignMany])
 
   const addGuest = useCallback((rec) => run(async () => {
     const occ = makeOccupancy(guests, tables)
@@ -136,7 +148,7 @@ export function DataProvider({ children }) {
 
   const value = {
     tables, guests, batches, loading, error, reload, tableById, stats,
-    assign, addGuest, updateGuest, deleteGuests, updateTable, run,
+    assign, assignMany, addGuest, updateGuest, deleteGuests, updateTable, run,
   }
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

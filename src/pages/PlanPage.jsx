@@ -3,10 +3,12 @@ import FloorPlan from '../components/FloorPlan.jsx'
 import GuestPanel from '../components/GuestPanel.jsx'
 import TableDrawer from '../components/TableDrawer.jsx'
 import { useData } from '../lib/store.jsx'
+import MoveTableDialog from '../components/MoveTableDialog.jsx'
 
 export default function PlanPage({ onAddGuest, onEditGuest }) {
-  const { tables, stats, guests, assign, tableById } = useData()
+  const { tables, stats, guests, assign, assignMany, tableById } = useData()
   const [openTable, setOpenTable] = useState(null)
+  const [tableMove, setTableMove] = useState(null) // { from, to }
 
   /** Assign with a capacity check. Returns false if the user cancelled. */
   const assignWithCheck = async (ids, tableId) => {
@@ -22,6 +24,29 @@ export default function PlanPage({ onAddGuest, onEditGuest }) {
     }
     await assign(ids, tableId)
     return true
+  }
+
+  /** Move everyone at table `from` to table `to` (swap / merge choice when `to` is occupied). */
+  const moveTable = async (from, to) => {
+    const fromList = stats.byTable.get(from) || []
+    const toList = stats.byTable.get(to) || []
+    if (!fromList.length || from === to) return false
+    if (toList.length) { setTableMove({ from, to }); return true }
+    const cap = tableById.get(to).capacity
+    if (fromList.length > cap && !confirm(`${to} has ${cap} seats but ${from} has ${fromList.length} guests.\n\nMove them anyway (table will be over capacity)?`)) return false
+    await assignMany(fromList.map((g) => ({ id: g.id, tableId: to, seat: g.seat })))
+    return true
+  }
+
+  /** Drops from the guest list or a table panel. A whole table's guests dropped elsewhere = table move. */
+  const handleDrop = async (to, ids) => {
+    const g0 = guests.find((g) => g.id === ids[0])
+    const from = g0?.table_id
+    if (from && from !== to) {
+      const fromIds = (stats.byTable.get(from) || []).map((g) => g.id)
+      if (fromIds.length === ids.length && ids.every((id) => fromIds.includes(id))) return moveTable(from, to)
+    }
+    return assignWithCheck(ids, to)
   }
 
   const totalCap = stats.capacity
@@ -48,12 +73,32 @@ export default function PlanPage({ onAddGuest, onEditGuest }) {
           </div>
         </div>
         <div className="plan-canvas">
-          <FloorPlan onOpenTable={setOpenTable} onDropIds={(t, ids) => assignWithCheck(ids, t)} selectedTable={openTable} />
+          <FloorPlan onOpenTable={setOpenTable} onDropIds={handleDrop} onMoveTable={moveTable} selectedTable={openTable} />
           <div className="back-label">Back of room · Press &amp; AV risers</div>
         </div>
+        {tableMove && (() => {
+          const fromList = stats.byTable.get(tableMove.from) || []
+          const toList = stats.byTable.get(tableMove.to) || []
+          return (
+            <MoveTableDialog from={tableMove.from} to={tableMove.to} fromList={fromList} toList={toList}
+              fromCap={tableById.get(tableMove.from).capacity} toCap={tableById.get(tableMove.to).capacity}
+              onClose={() => setTableMove(null)}
+              onSwap={async () => {
+                setTableMove(null)
+                await assignMany([
+                  ...fromList.map((g) => ({ id: g.id, tableId: tableMove.to, seat: g.seat })),
+                  ...toList.map((g) => ({ id: g.id, tableId: tableMove.from, seat: g.seat })),
+                ])
+              }}
+              onMerge={async () => {
+                setTableMove(null)
+                await assignMany(fromList.map((g) => ({ id: g.id, tableId: tableMove.to })))
+              }} />
+          )
+        })()}
         {openTable && (
           <TableDrawer tableId={openTable} onClose={() => setOpenTable(null)} onEditGuest={onEditGuest}
-            onDropIds={(t, ids) => assignWithCheck(ids, t)} />
+            onDropIds={handleDrop} />
         )}
       </section>
     </div>

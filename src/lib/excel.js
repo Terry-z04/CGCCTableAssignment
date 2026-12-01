@@ -35,10 +35,10 @@ export function buildSeatingSheets(guests, tables) {
     (a.affiliation || '').localeCompare(b.affiliation || '') ||
     fullName(a).localeCompare(fullName(b))
   const guestCells = (g) => [
-    txt(g.first_name), txt(g.last_name), txt(g.chinese_name), txt(g.affiliation), txt(g.job_title), txt(g.category),
+    txt(g.first_name), txt(g.last_name), txt(g.chinese_name), txt(g.affiliation), txt(g.original_company), txt(g.job_title), txt(g.category),
     yn(g.pending), yn(g.vip_cocktail), yn(g.members_meeting), txt(g.email), txt(g.phone), txt(g.notes),
   ]
-  const EMPTY_GUEST = Array.from({ length: 12 }, () => txt(null))
+  const EMPTY_GUEST = Array.from({ length: 13 }, () => txt(null))
   const STATUS_STYLE = {
     Seated: {},
     'TBD name': { color: '#8a6400' },
@@ -63,7 +63,7 @@ export function buildSeatingSheets(guests, tables) {
   }
 
   const byTableRows = [
-    head(['Table', 'Seat', 'Status', 'Table Type', 'First Name', 'Last Name', 'Chinese Name', 'Affiliation', 'Job Title',
+    head(['Table', 'Seat', 'Status', 'Table Type', 'First Name', 'Last Name', 'Chinese Name', 'Affiliation', 'Original Company', 'Job Title',
       'Category', 'Pending', 'VIP Cocktail', 'Members Meeting', 'Email', 'Phone', 'Notes']),
   ]
   const guestsAt = new Map()
@@ -101,9 +101,10 @@ export function buildSeatingSheets(guests, tables) {
     return ka.localeCompare(kb) || (a.first_name || '').localeCompare(b.first_name || '')
   })
   const azRows = [
-    head(['Last Name', 'First Name', 'Chinese Name', 'Affiliation', 'Table', 'Seat']),
+    head(['Last Name', 'First Name', 'Chinese Name', 'Affiliation', 'Original Company', 'VIP', 'Table', 'Seat']),
     ...az.map((g) => [
       txt(g.last_name || (!g.first_name ? 'TBD' : '')), txt(g.first_name), txt(g.chinese_name), txt(g.affiliation),
+      txt(g.original_company), { ...txt(g.vip_cocktail ? '★' : ''), color: '#b08a00' },
       { ...txt(g.table_id || 'Unseated'), fontWeight: 'bold' }, num(g.seat),
     ]),
   ]
@@ -129,8 +130,8 @@ export function buildSeatingSheets(guests, tables) {
 
   const w = (...widths) => widths.map((width) => ({ width }))
   return [
-    { sheet: 'By Table', data: byTableRows, stickyRowsCount: 1, columns: w(9, 6, 13, 10, 16, 16, 12, 36, 30, 20, 8, 11, 15, 30, 16, 24) },
-    { sheet: 'Guests A-Z', data: azRows, stickyRowsCount: 1, columns: w(18, 18, 12, 40, 10, 6) },
+    { sheet: 'By Table', data: byTableRows, stickyRowsCount: 1, columns: w(9, 6, 13, 10, 16, 16, 12, 36, 24, 30, 20, 8, 11, 15, 30, 16, 24) },
+    { sheet: 'Guests A-Z', data: azRows, stickyRowsCount: 1, columns: w(18, 18, 12, 36, 24, 5, 10, 6) },
     { sheet: 'Table Summary', data: summaryRows, stickyRowsCount: 1, columns: w(9, 10, 9, 8, 7, 70, 30) },
   ]
 }

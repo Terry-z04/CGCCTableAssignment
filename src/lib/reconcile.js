@@ -6,6 +6,7 @@ export const FIELD_LABELS = {
   last_name: 'Last name',
   chinese_name: 'Chinese name',
   affiliation: 'Affiliation',
+  original_company: 'Original company',
   job_title: 'Job title',
   email: 'Email',
   phone: 'Phone',
@@ -13,7 +14,7 @@ export const FIELD_LABELS = {
   pending: 'Pending confirmation',
   table_id: 'Table',
 }
-const TEXT_FIELDS = ['first_name', 'last_name', 'chinese_name', 'affiliation', 'job_title', 'email', 'phone', 'category']
+const TEXT_FIELDS = ['first_name', 'last_name', 'chinese_name', 'affiliation', 'original_company', 'job_title', 'email', 'phone', 'category']
 
 const nameKey = (r) => [r.first_name, r.last_name].filter(Boolean).join(' ').toLowerCase().replace(/\s+/g, ' ').trim()
 const emailKey = (s) => (s || '').toLowerCase().split(/[,;\s]+/).filter(Boolean)[0] || ''

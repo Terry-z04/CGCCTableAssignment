@@ -70,7 +70,7 @@ export function displayNameFor(session, profile) {
 }
 
 const GUEST_COLS = [
-  'first_name', 'last_name', 'chinese_name', 'affiliation', 'job_title', 'email', 'phone',
+  'first_name', 'last_name', 'chinese_name', 'affiliation', 'original_company', 'job_title', 'email', 'phone',
   'category', 'pending', 'vip_cocktail', 'members_meeting', 'table_id', 'seat', 'source', 'source_ref', 'notes',
 ]
 

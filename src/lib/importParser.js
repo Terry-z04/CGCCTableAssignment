@@ -4,6 +4,7 @@
 const HEADER_ALIASES = {
   table: ['table', 'table #', 'table no', 'table number', 'seat', 'table-seat'],
   affiliation: ['company name', 'company', 'affiliation', 'organization', 'organisation'],
+  original_company: ['original company', 'guest company', 'company (original)', 'actual company', 'own company'],
   first_name: ['first name', 'first', 'given name'],
   last_name: ['last name', 'last', 'surname', 'family name'],
   full_name: ['name', 'full name', 'guest name'],
@@ -88,6 +89,12 @@ export function cleanAffiliation(v) {
   return stripped || s
 }
 
+/** "BDO - Taft Law" → { host: 'BDO', original: 'Taft Law' } (also en/em dashes); otherwise no original. */
+export function splitHostCompany(raw) {
+  const m = clean(raw).match(/^(.+?)\s+[-\u2013\u2014]\s+(.+)$/)
+  return m ? { host: m[1].trim(), original: m[2].trim() } : { host: clean(raw), original: '' }
+}
+
 const yes = (v) => /^(y|yes|true|1|✓|x)$/i.test(clean(v))
 
 function parseCategory(raw) {
@@ -121,7 +128,10 @@ export function parseGuestRows(rows) {
     if (/^none$/i.test(first)) first = ''
     if (/^none$/i.test(last)) last = ''
     const affiliationRaw = clean(get(r, 'affiliation'))
-    const affiliation = /^none$/i.test(affiliationRaw) ? '' : cleanAffiliation(affiliationRaw)
+    // "BDO - Taft Law" = seated with host BDO, guest's own company Taft Law
+    const split = splitHostCompany(affiliationRaw)
+    const affiliation = /^none$/i.test(split.host) ? '' : cleanAffiliation(split.host)
+    const original_company = clean(get(r, 'original_company')) || split.original
     const tableCell = parseTableCell(get(r, 'table'))
     const { category, pending } = parseCategory(get(r, 'comment'))
     const rec = {
@@ -130,6 +140,7 @@ export function parseGuestRows(rows) {
       last_name: last,
       chinese_name: clean(get(r, 'chinese_name')),
       affiliation,
+      original_company,
       job_title: clean(get(r, 'job_title')),
       email: clean(get(r, 'email')).toLowerCase(),
       phone: clean(get(r, 'phone')),

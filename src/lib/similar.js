@@ -58,7 +58,8 @@ export function findSimilarGuests(cand, guests, excludeId) {
     const gf = normName(g.first_name)
     const gl = normName(g.last_name)
     const gfull = [gf, gl].filter(Boolean).join(' ')
-    const sameAff = similarAffiliation(cand.affiliation, g.affiliation)
+    const sameAff = [cand.affiliation, cand.original_company].some((a) =>
+      [g.affiliation, g.original_company].some((b) => similarAffiliation(a, b)))
     const reasons = []
     let score = 0
     const hit = (s, why) => { if (s > score) score = s; reasons.push(why) }

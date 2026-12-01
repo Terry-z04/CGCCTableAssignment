@@ -300,3 +300,30 @@ form.modal label { display: flex; flex-direction: column; gap: 4px; font-size: 1
   .cards { grid-template-columns: repeat(3, 1fr); gap: 8px; }
   .card { font-size: 11px; }
 }
+
+/* VIPs, original company */
+.vip { color: var(--gold); font-size: 14px; line-height: 1; text-shadow: 0 0 1px rgba(0,0,0,.15); }
+.vip-check { font-size: 12px; gap: 4px; }
+.orig { font-size: 11px; color: var(--navy-2); background: var(--slate-soft); border-radius: 4px; padding: 0 5px; }
+.vip-count { color: #8a6a00; margin-right: 8px; font-weight: 700; }
+.hint-inline { font-weight: 400; color: #9aa1ae; font-size: 11px; }
+
+/* Table drawer: select & move */
+.drawer-tools { display: flex; align-items: center; justify-content: space-between; padding: 0 16px 10px; gap: 8px; }
+.drag-table { cursor: grab; font-size: 12px; font-weight: 600; color: var(--navy-2); background: var(--slate-soft); border: 1px dashed #b9c6d8; padding: 5px 10px; border-radius: 999px; user-select: none; }
+.drag-table:active { cursor: grabbing; }
+.seat-list li.sel { background: var(--tint); box-shadow: inset 3px 0 0 var(--brand); }
+.drawer-move { display: flex; align-items: center; gap: 6px; padding: 10px 12px; border-top: 1px solid var(--line); background: #fff; box-shadow: 0 -4px 12px rgba(0,0,0,.05); }
+.drawer-move select { flex: 1; min-width: 0; }
+
+/* Dragging a whole table on the floor plan */
+.tbl-movable { cursor: grab; }
+.dragging-table, .dragging-table .tbl { cursor: grabbing; }
+.tbl-drag-source { opacity: .45; }
+.table-ghost { position: fixed; z-index: 60; pointer-events: none; background: var(--navy); color: #fff; padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 600; box-shadow: 0 6px 18px rgba(26,35,64,.3); white-space: nowrap; }
+
+/* Move / swap dialog */
+.move-dialog .choice { display: flex; flex-direction: column; gap: 3px; text-align: left; width: 100%; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.move-dialog .choice:hover { border-color: var(--navy-2); background: var(--tint); }
+.move-dialog .choice span { font-size: 13px; color: var(--muted); }
+.move-dialog .choice span.bad { color: var(--over); }

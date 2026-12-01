@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Backdrop from './Backdrop.jsx'
+import VipStar from './Vip.jsx'
 import { useData, displayName, affLabel } from '../lib/store.jsx'
 import { findSimilarGuests, findTbdSeats, normName } from '../lib/similar.js'
 
 const EMPTY = {
   first_name: '', last_name: '', chinese_name: '', affiliation: '', job_title: '', email: '', phone: '',
-  category: '', pending: false, vip_cocktail: false, members_meeting: false, table_id: '', notes: '',
+  original_company: '', category: '', pending: false, vip_cocktail: false, members_meeting: false, table_id: '', notes: '',
 }
 const CATEGORIES = ['Sponsor', 'Member', 'Chinese Delegation', 'Press', 'Special guest', 'Eventbrite Registrant', 'Exhibitor', 'Staff', 'Volunteer', 'Photographer']
 
@@ -16,6 +17,7 @@ export default function GuestModal({ guest, onClose, onOpenGuest }) {
   const set = (k) => (e) => setF((s) => ({ ...s, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }))
 
   const affiliations = useMemo(() => [...new Set(guests.map((g) => g.affiliation).filter(Boolean))].sort(), [guests])
+  const origCompanies = useMemo(() => [...new Set(guests.map((g) => g.original_company).filter(Boolean))].sort(), [guests])
   const categories = useMemo(() => [...new Set([...CATEGORIES, ...guests.map((g) => g.category).filter(Boolean)])], [guests])
 
   // ── Possible duplicates ──
@@ -39,7 +41,7 @@ export default function GuestModal({ guest, onClose, onOpenGuest }) {
 
   const buildRec = () => ({
     first_name: f.first_name.trim(), last_name: f.last_name.trim(), chinese_name: (f.chinese_name || '').trim(),
-    affiliation: f.affiliation.trim(), job_title: (f.job_title || '').trim(), email: (f.email || '').trim().toLowerCase(), phone: (f.phone || '').trim(),
+    affiliation: f.affiliation.trim(), original_company: (f.original_company || '').trim(), job_title: (f.job_title || '').trim(), email: (f.email || '').trim().toLowerCase(), phone: (f.phone || '').trim(),
     category: (f.category || '').trim(), pending: f.pending, vip_cocktail: f.vip_cocktail, members_meeting: f.members_meeting,
     table_id: f.table_id || null, notes: f.notes?.trim() || '',
   })
@@ -67,7 +69,7 @@ export default function GuestModal({ guest, onClose, onOpenGuest }) {
     <Backdrop onClose={onClose}>
       <form className="modal" onSubmit={save}>
         <div className="modal-head">
-          <h3>{isNew ? 'Add guest' : `Edit ${displayName(guest)}`}</h3>
+          <h3>{isNew ? 'Add guest' : <>Edit {displayName(guest)} <VipStar g={guest} /></>}</h3>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">×</button>
         </div>
         <div className="grid2">
@@ -77,6 +79,10 @@ export default function GuestModal({ guest, onClose, onOpenGuest }) {
           <label>Affiliation / company
             <input className="input" list="aff-list" value={f.affiliation} onChange={set('affiliation')} required />
             <datalist id="aff-list">{affiliations.map((a) => <option key={a} value={a} />)}</datalist>
+          </label>
+          <label>Original company <span className="hint-inline">if different from the affiliation they sit with</span>
+            <input className="input" list="orig-list" value={f.original_company || ''} onChange={set('original_company')} placeholder="e.g. Taft Law" />
+            <datalist id="orig-list">{origCompanies.map((a) => <option key={a} value={a} />)}</datalist>
           </label>
           <label>Job title<input className="input" value={f.job_title || ''} onChange={set('job_title')} /></label>
           <label>Category
@@ -108,7 +114,7 @@ export default function GuestModal({ guest, onClose, onOpenGuest }) {
                 <li key={g.id}>
                   <div>
                     <b>{displayName(g)}</b>{g.chinese_name ? ` ${g.chinese_name}` : ''} · {affLabel(g.affiliation)}
-                    {' · '}{g.table_id ? `Table ${g.table_id}${g.seat ? `, seat ${g.seat}` : ''}` : 'not seated'}
+                    {g.original_company ? ` (${g.original_company})` : ''}{' · '}{g.table_id ? `Table ${g.table_id}${g.seat ? `, seat ${g.seat}` : ''}` : 'not seated'}
                     <div className="dup-why">{reasons.join(' · ')}</div>
                   </div>
                   {onOpenGuest && <button type="button" className="btn btn-sm" onClick={() => onOpenGuest(g)}>Open</button>}
@@ -131,7 +137,7 @@ export default function GuestModal({ guest, onClose, onOpenGuest }) {
         )}
         <div className="checks">
           <label><input type="checkbox" checked={!!f.pending} onChange={set('pending')} /> Pending confirmation</label>
-          <label><input type="checkbox" checked={!!f.vip_cocktail} onChange={set('vip_cocktail')} /> VIP cocktail</label>
+          <label><input type="checkbox" checked={!!f.vip_cocktail} onChange={set('vip_cocktail')} /> <span className="vip">★</span> VIP cocktail (VIP)</label>
           <label><input type="checkbox" checked={!!f.members_meeting} onChange={set('members_meeting')} /> Members meeting</label>
         </div>
         <div className="modal-foot">

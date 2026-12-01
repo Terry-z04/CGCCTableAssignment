@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import { useData, displayName, affKey, affLabel } from '../lib/store.jsx'
+import { useData, displayName, affKey, affLabel, isVip } from '../lib/store.jsx'
+import VipStar from './Vip.jsx'
 import { startDrag, clearDrag } from '../lib/drag.js'
 
 export default function GuestPanel({ onAddGuest, onEditGuest, onAssign }) {
@@ -7,6 +8,7 @@ export default function GuestPanel({ onAddGuest, onEditGuest, onAssign }) {
   const [q, setQ] = useState('')
   const [filter, setFilter] = useState('all') // all | unseated | seated
   const [category, setCategory] = useState('')
+  const [vipOnly, setVipOnly] = useState(false)
   const [selected, setSelected] = useState(() => new Set())
   const [collapsed, setCollapsed] = useState(() => new Set())
   const [target, setTarget] = useState('')
@@ -23,8 +25,9 @@ export default function GuestPanel({ onAddGuest, onEditGuest, onAssign }) {
       if (filter === 'unseated' && g.table_id) continue
       if (filter === 'seated' && !g.table_id) continue
       if (category && g.category !== category) continue
+      if (vipOnly && !isVip(g)) continue
       if (needle) {
-        const hay = [g.first_name, g.last_name, g.chinese_name, g.affiliation, g.email, g.table_id].join(' ').toLowerCase()
+        const hay = [g.first_name, g.last_name, g.chinese_name, g.affiliation, g.original_company, g.email, g.table_id].join(' ').toLowerCase()
         if (!hay.includes(needle)) continue
       }
       const k = affKey(g.affiliation)
@@ -37,7 +40,7 @@ export default function GuestPanel({ onAddGuest, onEditGuest, onAssign }) {
     const hasUnseated = (grp) => (grp.items.some((g) => !g.table_id) ? 0 : 1)
     arr.sort((a, b) => hasUnseated(a) - hasUnseated(b) || a.label.localeCompare(b.label))
     return arr
-  }, [guests, q, filter, category])
+  }, [guests, q, filter, category, vipOnly])
 
   const toggle = (id) => setSelected((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n })
   const toggleGroup = (grp) => setSelected((s) => {
@@ -81,6 +84,7 @@ export default function GuestPanel({ onAddGuest, onEditGuest, onAssign }) {
             <option value="">All categories</option>
             {categories.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
+          <label className="check vip-check"><input type="checkbox" checked={vipOnly} onChange={(e) => setVipOnly(e.target.checked)} /> <span className="vip">★</span> VIPs</label>
           <button className="link" onClick={() => setCollapsed(allCollapsed ? new Set() : new Set(groups.map((g) => g.key)))}>
             {allCollapsed ? 'Expand all' : 'Collapse all'}
           </button>
@@ -117,7 +121,9 @@ export default function GuestPanel({ onAddGuest, onEditGuest, onAssign }) {
                   <input type="checkbox" checked={selected.has(g.id)} onChange={() => toggle(g.id)} aria-label={`Select ${displayName(g)}`} />
                   <button className="guest-name" onClick={() => onEditGuest(g)} title="Edit guest">
                     <span className={!g.first_name && !g.last_name ? 'tbd' : ''}>{displayName(g)}</span>
+                    <VipStar g={g} />
                     {g.chinese_name && <span className="cn">{g.chinese_name}</span>}
+                    {g.original_company && <span className="orig" title="Original company">{g.original_company}</span>}
                     {g.pending && <span className="pill pill-pending" title="Pending confirmation">pending</span>}
                   </button>
                   {g.table_id ? <span className="chip">{g.table_id}</span> : <span className="chip chip-none">—</span>}
