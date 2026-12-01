@@ -76,16 +76,18 @@ function ReviewStep({ batch, records, onClose }) {
   const { guests, tables, run } = useData()
   // Frozen when the pop-up opens so live updates don't reshuffle the rows being reviewed
   const [result] = useState(() => reconcile(records, guests))
-  const [addSel, setAddSel] = useState(() => new Set(result.added.map((_, i) => i)))
+  // People marked "Members Meeting only" aren't dinner guests, so they start unticked
+  const notDinner = (r) => /members meeting only/i.test(r.category || '')
+  const [addSel, setAddSel] = useState(() => new Set(result.added.map((r, i) => (notDinner(r) ? -1 : i)).filter((i) => i >= 0)))
   const [choices, setChoices] = useState(() => {
     const c = {}
     result.changed.forEach((ch, i) => ch.diffs.forEach((d) => { c[`${i}:${d.field}`] = d.defaultChoice }))
     return c
   })
-  const [removeSel, setRemoveSel] = useState(() => new Set())
+  const [removeSel, setRemoveSel] = useState(() => new Set(result.missing.filter((g) => g.suggestRemove).map((g) => g.id)))
   const [tab, setTab] = useState(result.changed.length ? 'changed' : 'added')
   const [busy, setBusy] = useState(false)
-  const [showMissing, setShowMissing] = useState(false)
+  const [showMissing, setShowMissing] = useState(() => result.missing.some((g) => g.suggestRemove))
 
   const setAll = (val) => setChoices((c) => Object.fromEntries(Object.keys(c).map((k) => [k, val])))
   const setAllTable = (val) => setChoices((c) => Object.fromEntries(Object.entries(c).map(([k, v]) => [k, k.endsWith(':table_id') ? val : v])))
@@ -197,8 +199,8 @@ function ReviewStep({ batch, records, onClose }) {
                   <tr key={i} className={addSel.has(i) ? '' : 'off'}>
                     <td><input type="checkbox" checked={addSel.has(i)} onChange={() => setAddSel((s) => { const n = new Set(s); n.has(i) ? n.delete(i) : n.add(i); return n })} /></td>
                     <td><b>{recName(r)}</b>{r.chinese_name ? ` ${r.chinese_name}` : ''}</td>
-                    <td>{affLabel(r.affiliation)}</td>
-                    <td>{r.category}{r.pending ? ' (pending)' : ''}</td>
+                    <td>{affLabel(r.affiliation)}{r.original_company ? <span className="muted small"> ({r.original_company})</span> : ''}</td>
+                    <td>{r.category}{r.pending ? ' (pending)' : ''}{notDinner(r) ? <span className="muted small"> · not at dinner?</span> : ''}</td>
                     <td>{r.table_id ? <span className="chip">{r.table_id}{r.seat ? `-${r.seat}` : ''}</span> : <span className="muted">no table</span>}</td>
                   </tr>
                 ))}
@@ -209,7 +211,7 @@ function ReviewStep({ batch, records, onClose }) {
 
         {tab === 'missing' && (
           <>
-            <p className="muted">Guests that came from an earlier import but are not in this file. They are kept unless you tick them for removal (a partial file will list many here).</p>
+            <p className="muted">Guests that came from an earlier import but are not in this file. Ticked rows are removed: we pre-tick people whose seat the file now gives to someone else, and TBD seats the file no longer reserves. Untick anyone to keep them (a partial file will list many here).</p>
             {result.missing.length > 0 && !showMissing && <button className="btn btn-sm" onClick={() => setShowMissing(true)}>Show {result.missing.length} guests</button>}
             {showMissing && (
               <table className="list-table">
@@ -217,7 +219,8 @@ function ReviewStep({ batch, records, onClose }) {
                   {result.missing.map((g) => (
                     <tr key={g.id} className={removeSel.has(g.id) ? 'remove' : ''}>
                       <td><input type="checkbox" checked={removeSel.has(g.id)} onChange={() => setRemoveSel((s) => { const n = new Set(s); n.has(g.id) ? n.delete(g.id) : n.add(g.id); return n })} /></td>
-                      <td><b>{displayName(g)}</b></td><td>{affLabel(g.affiliation)}</td><td>{g.table_id || '—'}</td>
+                      <td><b>{displayName(g)}</b></td><td>{affLabel(g.affiliation)}</td><td>{g.table_id ? `${g.table_id}${g.seat ? '-' + g.seat : ''}` : '—'}</td>
+                      <td className="muted small">{g.replacedBy ? `file seats ${[g.replacedBy.first_name, g.replacedBy.last_name].filter(Boolean).join(' ') || 'TBD'} here` : g.reason}</td>
                     </tr>
                   ))}
                 </tbody>

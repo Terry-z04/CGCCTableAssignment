@@ -1,5 +1,6 @@
 // Compare an incoming guest list (import batch) with what is in the app.
-import { affKey } from './store.jsx'
+import { affKey } from './names.js'
+import { similarAffiliation } from './similar.js'
 
 export const FIELD_LABELS = {
   first_name: 'First name',
@@ -41,7 +42,11 @@ export function reconcile(records, guests) {
   const used = new Set()
   const byName = index(guests, nameKey)
   const byEmail = index(guests, (g) => emailKey(g.email))
-  const bySlot = index(guests, (g) => (g.source_ref ? `${g.source_ref}|${affKey(g.affiliation)}` : ''))
+  // Same sheet slot ("16-3") and the same or a similar company (the sheet may rename "Fuyao" → "Fuyao Glass Illinois, Inc.")
+  const bySlotRef = index(guests, (g) => g.source_ref || '')
+  const slotMatches = (rec) => (bySlotRef.get(rec.source_ref) || []).filter((g) =>
+    affKey(g.affiliation) === affKey(rec.affiliation) || similarAffiliation(g.affiliation, rec.affiliation) ||
+    (g.original_company && similarAffiliation(g.original_company, rec.affiliation)))
   const free = (list) => (list || []).filter((g) => !used.has(g.id))
 
   const added = []
@@ -50,7 +55,7 @@ export function reconcile(records, guests) {
 
   for (const rec of records) {
     const nk = nameKey(rec)
-    const slot = rec.source_ref ? `${rec.source_ref}|${affKey(rec.affiliation)}` : ''
+    const slot = !!rec.source_ref
     let match = null
     if (nk) {
       let c = free(byName.get(nk))
@@ -58,9 +63,9 @@ export function reconcile(records, guests) {
       match = c[0] || null
       // A named row may fill a "TBD" placeholder seat (same email, or same sheet slot + company)
       if (!match && emailKey(rec.email)) match = free(byEmail.get(emailKey(rec.email))).find((g) => !nameKey(g)) || null
-      if (!match && slot) match = free(bySlot.get(slot)).find((g) => !nameKey(g)) || null
+      if (!match && slot) match = free(slotMatches(rec)).find((g) => !nameKey(g)) || null
     } else if (slot) {
-      match = free(bySlot.get(slot))[0] || null
+      match = free(slotMatches(rec))[0] || null
     }
 
     if (!match) { added.push(rec); continue }
@@ -92,6 +97,16 @@ export function reconcile(records, guests) {
   const seatOnly = (c) => c.diffs.every((d) => d.field === 'table_id')
   changed.sort((a, b) => seatOnly(a) - seatOnly(b))
 
-  const missing = guests.filter((g) => !used.has(g.id) && g.source === 'import')
+  // Guests from earlier imports that this file doesn't mention. Suggest removing (pre-tick) the ones whose
+  // seat the file now gives to someone else, and unnamed TBD seats the file no longer reserves.
+  const claimed = new Map()
+  for (const rec of records) if (rec.table_id && rec.seat) claimed.set(`${rec.table_id}-${rec.seat}`, rec)
+  const missing = guests
+    .filter((g) => !used.has(g.id) && g.source === 'import')
+    .map((g) => {
+      const by = g.table_id && g.seat ? claimed.get(`${g.table_id}-${g.seat}`) : null
+      const tbd = !nameKey(g)
+      return { ...g, replacedBy: by || null, suggestRemove: !!by || tbd, reason: by ? 'seat taken in file' : tbd ? 'TBD seat no longer in file' : '' }
+    })
   return { added, changed, unchanged, missing }
 }

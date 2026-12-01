@@ -1,3 +1,4 @@
+import { similarAffiliation } from './similar.js'
 // Turns rows from the RSVP sheet (xlsx / csv / Google Sheets export) into guest records.
 // Pure JS so it runs in the browser and in Node (scripts/build-import-sql.mjs).
 
@@ -5,6 +6,7 @@ const HEADER_ALIASES = {
   table: ['table', 'table #', 'table no', 'table number', 'seat', 'table-seat'],
   affiliation: ['company name', 'company', 'affiliation', 'organization', 'organisation'],
   original_company: ['original company', 'guest company', 'company (original)', 'actual company', 'own company'],
+  host: ['host', 'host company', 'hosted by', 'table host', 'seated with', 'guest of', 'affiliated with'],
   first_name: ['first name', 'first', 'given name'],
   last_name: ['last name', 'last', 'surname', 'family name'],
   full_name: ['name', 'full name', 'guest name'],
@@ -24,6 +26,15 @@ const clean = (v) => {
 }
 
 const norm = (s) => clean(s).toLowerCase()
+/** Blank-equivalents in optional fields ("-", "—") count as empty. */
+const opt = (v) => { const c = clean(v); return /^[-\u2013\u2014.\s]*$/.test(c) ? '' : c }
+
+// Values of the 2nd "Comment" column that describe the guest (tier / category), not a hosting company
+const TIER = /^(associate member|member|vice chairman|chairman|board director|director|sponsor|pending confirmation|chinese delegation|special guest|eventbrite registrant|exhibitor|staff|photographer|volunteer|members meeting only|press|vip|none|n\/a)$/i
+const isTierNote = (v) => {
+  const parts = clean(v).split(/[，,/;、]+/).map((x) => x.trim()).filter(Boolean)
+  return parts.length > 0 && parts.every((p) => TIER.test(p))
+}
 
 /** Find the header row (the first row containing a "first name" and a "company" style column). */
 export function findHeader(rows) {
@@ -34,7 +45,10 @@ export function findHeader(rows) {
       const map = {}
       cells.forEach((c, idx) => {
         for (const [key, aliases] of Object.entries(HEADER_ALIASES)) {
-          if (map[key] === undefined && aliases.includes(c)) map[key] = idx
+          if (!aliases.includes(c)) continue
+          if (map[key] === undefined) map[key] = idx
+          // The RSVP sheet has two "Comment" columns: the 2nd names the hosting company (or a member tier)
+          else if (key === 'comment' && map.comment2 === undefined) map.comment2 = idx
         }
       })
       return { index: i, map }
@@ -130,20 +144,31 @@ export function parseGuestRows(rows) {
     const affiliationRaw = clean(get(r, 'affiliation'))
     // "BDO - Taft Law" = seated with host BDO, guest's own company Taft Law
     const split = splitHostCompany(affiliationRaw)
-    const affiliation = /^none$/i.test(split.host) ? '' : cleanAffiliation(split.host)
-    const original_company = clean(get(r, 'original_company')) || split.original
+    let affiliation = /^none$/i.test(split.host) ? '' : cleanAffiliation(split.host)
+    let original_company = clean(get(r, 'original_company')) || split.original
+    // A hosting company named in a "Host" or 2nd "Comment" column: group the guest under the host and
+    // keep the company they wrote as their original company (e.g. Eton ICT hosted by CGCC-USA).
+    let host = clean(get(r, 'host')) || clean(get(r, 'comment2'))
+    if (host && !isTierNote(host)) {
+      host = cleanAffiliation(host)
+      if (!affiliation) affiliation = host
+      else if (!similarAffiliation(host, affiliation)) {
+        original_company = original_company || clean(split.host)
+        affiliation = host
+      }
+    }
     const tableCell = parseTableCell(get(r, 'table'))
     const { category, pending } = parseCategory(get(r, 'comment'))
     const rec = {
       row_num: i + 1,
       first_name: first,
       last_name: last,
-      chinese_name: clean(get(r, 'chinese_name')),
+      chinese_name: opt(get(r, 'chinese_name')),
       affiliation,
       original_company,
-      job_title: clean(get(r, 'job_title')),
-      email: clean(get(r, 'email')).toLowerCase(),
-      phone: clean(get(r, 'phone')),
+      job_title: opt(get(r, 'job_title')),
+      email: opt(get(r, 'email')).toLowerCase(),
+      phone: opt(get(r, 'phone')),
       category,
       pending,
       vip_cocktail: yes(get(r, 'vip_cocktail')),
