@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useData, displayName, affLabel, companyLine, isVip } from '../lib/store.jsx'
 import VipStar from '../components/Vip.jsx'
+import OwnerTag from '../components/Owner.jsx'
 import { downloadSeatingCsv } from '../lib/csv.js'
 import { downloadSeatingExcel } from '../lib/excel.js'
 
@@ -11,7 +12,7 @@ export default function ListPage({ onEditGuest }) {
   const [kind, setKind] = useState('all') // all | premium | regular | long
 
   const needle = q.trim().toLowerCase()
-  const match = (g) => !needle || [g.first_name, g.last_name, g.chinese_name, g.affiliation, g.original_company, g.category].join(' ').toLowerCase().includes(needle)
+  const match = (g) => !needle || [g.first_name, g.last_name, g.chinese_name, g.affiliation, g.original_company, g.list_owner, g.category].join(' ').toLowerCase().includes(needle)
 
   const cards = useMemo(() => {
     const out = []
@@ -70,6 +71,7 @@ export default function ListPage({ onEditGuest }) {
                       <span className={!g.first_name && !g.last_name ? 'tbd' : ''}>{displayName(g)}</span>
                       <VipStar g={g} />
                       {g.chinese_name && <span className="cn">{g.chinese_name}</span>}
+                      <OwnerTag owner={g.list_owner} />
                     </span>
                     <span className="aff">{companyLine(g)}</span>
                   </li>

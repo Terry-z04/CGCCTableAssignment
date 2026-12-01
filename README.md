@@ -6,6 +6,9 @@ Seating tool for the **CGCC Chicago Annual Gala** (Crystal Ballroom, Dec 8 2026)
 - **Guest panel** grouped by affiliation: drag a person, a whole company, or several ticked people onto a table. Click a table to see who sits there, remove people, change its seat count or add a note.
 - **Move whole tables**: drag a table on the floor plan onto another table (or use *Drag whole table* in its panel). An empty target takes everyone with the same seat numbers; an occupied one asks whether to **swap** the two tables or **merge** into the open seats. In a table's panel you can also tick guests (or *Select all*) and drag them, or use *Move to table…*.
 - **VIPs** (anyone with *VIP cocktail* = Y) get a gold ★ next to their name everywhere; the guest list has a *VIPs* filter and each table shows its VIP count.
+- **Whose guest list**: each guest can carry a list owner shown as a coloured tag (**Jie** red, **Ray** blue, others grey). Set it for a whole file in *Import list* (“Whose guest list is this?”) or per guest in the form; filter by it in the guest list; exported as *Guest List* in Excel. Importing someone else's list never marks the other lists' guests as "not in file", keeps their existing details by default, and flags look-alikes (e.g. *Xin He* vs *Xin Adam He*) so you can link them instead of adding a duplicate.
+- **Head-table files**: *Import list* can mark everyone in a file VIP and seat them in file order at the long tables (L1, L2).
+- **Merged cells**: a company/table label merged down a block of rows in Excel applies to every row in the block.
 - **Original company**: a sheet entry like `BDO - Taft Law` is stored as affiliation *BDO* (the host they sit with) and original company *Taft Law*; shown as "BDO (Taft Law)", searchable, editable, and exported to Excel.
 - **Download Excel** (top bar, Table list page, and for any saved version in History): one workbook with *By Table* (every seat of every table — 12 per round, 20 per long table — with open seats marked OPEN, then unseated guests), *Guests A-Z* (for check-in) and *Table Summary* (capacity, seated, open, companies). Values are written exactly as stored.
 - **Table list** page: card per table, search, CSV export, print.
@@ -47,7 +50,7 @@ Either
 - **In the app**: *Import list* → choose the RSVP `.xlsx` (or Google Sheets → File → Download → .xlsx/.csv) → *Review differences* → *Apply selected*; or
 - **SQL**: `npm run import-sql -- "path/to/RSVP.xlsx" --direct` writes `supabase/imports/initial-load-*.sql`; paste it into the SQL Editor (only works while the guest list is empty).
 
-Later updates: `npm run import-sql -- "new-file.xlsx"` (without `--direct`) stages the file; the next time anyone opens the app a banner says *Import waiting for review*.
+Later updates: `npm run import-sql -- "new-file.xlsx" [--owner Ray] [--vip] [--assign L1,L2]` (without `--direct`) stages the file; the next time anyone opens the app a banner says *Import waiting for review*.
 
 How the sheet is read: the **Table** column uses `table-seat` codes (`5-7`, `P-24-3`). Excel/Sheets turns `1-1 … 12-31` into dates, so those are read back as month = table, day = seat. Tables 1–14 become **P1–P14**. Company names like `Angel Yeast 3` / `CGTN2` are grouped as `Angel Yeast` / `CGTN`. Rows with no name are kept as **TBD** placeholder seats.
 

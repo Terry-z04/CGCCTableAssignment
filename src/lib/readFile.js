@@ -1,5 +1,6 @@
 import readExcelFile from 'read-excel-file/browser'
 import Papa from 'papaparse'
+import { readMerges, fillMerged } from './xlsxMerges.js'
 
 /** Returns [{ sheet, data: any[][] }] for .xlsx or .csv files. */
 export async function readWorkbook(file) {
@@ -9,5 +10,6 @@ export async function readWorkbook(file) {
     const parsed = Papa.parse(text, { skipEmptyLines: false })
     return [{ sheet: file.name, data: parsed.data }]
   }
-  return readExcelFile(file)
+  const [sheets, merges] = await Promise.all([readExcelFile(file), file.arrayBuffer().then(readMerges)])
+  return fillMerged(sheets, merges)
 }

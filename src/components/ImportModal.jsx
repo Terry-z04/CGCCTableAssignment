@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import Backdrop from './Backdrop.jsx'
 import { backend } from '../lib/backend.js'
 import { useData, displayName, makeOccupancy, affLabel } from '../lib/store.jsx'
-import { pickSheet, parseGuestRows, findHeader } from '../lib/importParser.js'
+import { pickSheet, parseGuestRows, findHeader, applyBatchOptions } from '../lib/importParser.js'
 import { reconcile, FIELD_LABELS } from '../lib/reconcile.js'
 
 const fmt = (field, v) => {
@@ -14,6 +14,11 @@ const recName = (r) => [r.first_name, r.last_name].filter(Boolean).join(' ') || 
 
 /* ───────── Step 1: choose a file and stage it ───────── */
 function UploadStep({ onStaged, onClose }) {
+  const { guests, tables } = useData()
+  const [vipAll, setVipAll] = useState(false)
+  const [seatAt, setSeatAt] = useState('')
+  const owners = useMemo(() => [...new Set(guests.map((g) => g.list_owner).filter(Boolean))].sort(), [guests])
+  const [owner, setOwner] = useState('')
   const [sheets, setSheets] = useState(null)
   const [sheetName, setSheetName] = useState('')
   const [fileName, setFileName] = useState('')
@@ -40,8 +45,11 @@ function UploadStep({ onStaged, onClose }) {
   const stage = async () => {
     setBusy(true)
     try {
-      const batch = await backend.createBatch(`${fileName} · ${sheetName}`, fileName, parsed.records)
-      onStaged(batch, parsed.records)
+      const o = owner.trim()
+      const assign = seatAt === 'long' ? tables.filter((t) => t.kind === 'long') : []
+      const { records } = applyBatchOptions(parsed.records, { owner: o, vip: vipAll, assign })
+      const batch = await backend.createBatch(`${o ? `${o}'s list · ` : ''}${fileName} · ${sheetName}`, fileName, records)
+      onStaged(batch, records)
     } catch (ex) { setErr(ex.message) } finally { setBusy(false) }
   }
 
@@ -57,6 +65,15 @@ function UploadStep({ onStaged, onClose }) {
             </select>
           </label>
         )}
+        <label className="field-inline">Whose guest list is this?
+          <input className="input input-sm" list="owner-list" value={owner} onChange={(e) => setOwner(e.target.value)} placeholder="e.g. Jie, Ray" style={{ width: 140 }} />
+          <datalist id="owner-list">{owners.map((o) => <option key={o} value={o} />)}</datalist>
+          <span className="muted small">Tags every guest in this file; leave blank to keep tags as they are.</span>
+        </label>
+        <div className="checks import-opts">
+          <label><input type="checkbox" checked={vipAll} onChange={(e) => setVipAll(e.target.checked)} /> <span className="vip">★</span> Everyone in this file is a VIP</label>
+          <label><input type="checkbox" checked={seatAt === 'long'} onChange={(e) => setSeatAt(e.target.checked ? 'long' : '')} /> Head table: seat them at the long tables (L1, L2) in file order</label>
+        </div>
         {parsed && (parsed.headerFound
           ? <p className="ok">Found <b>{parsed.records.length}</b> guests in “{sheetName}” ({parsed.records.filter((r) => r.table_id).length} with a table).</p>
           : <p className="bad">This sheet has no “First Name” / “Company Name” header row.</p>)}
@@ -77,8 +94,13 @@ function ReviewStep({ batch, records, onClose }) {
   // Frozen when the pop-up opens so live updates don't reshuffle the rows being reviewed
   const [result] = useState(() => reconcile(records, guests))
   // People marked "Members Meeting only" aren't dinner guests, so they start unticked
-  const notDinner = (r) => /members meeting only/i.test(r.category || '')
+  const notDinner = (r) => r.dinner === false || /members meeting only/i.test(r.category || '')
+  // Possible duplicates: 'link' = same person as the existing guest, 'new' = add anyway, 'skip' = leave out
+  const [dupAction, setDupAction] = useState(() => Object.fromEntries(result.added.map((r, i) => [i,
+    // a repeat row in the same file is skipped only when it's the same name AND the same company
+    !r.possibleDupe ? 'new' : r.possibleDupe.inFile ? (r.possibleDupe.score >= 110 ? 'skip' : 'new') : r.possibleDupe.defaultLink ? 'link' : 'new'])))
   const [addSel, setAddSel] = useState(() => new Set(result.added.map((r, i) => (notDinner(r) ? -1 : i)).filter((i) => i >= 0)))
+  const dupCount = result.added.filter((r) => r.possibleDupe).length
   const [choices, setChoices] = useState(() => {
     const c = {}
     result.changed.forEach((ch, i) => ch.diffs.forEach((d) => { c[`${i}:${d.field}`] = d.defaultChoice }))
@@ -108,9 +130,19 @@ function ReviewStep({ batch, records, onClose }) {
       }
       if (Object.keys(patch).length > 1) patches.push(patch)
     })
-    const inserts = result.added.filter((_, i) => addSel.has(i)).map((r, i) => {
+    // "Same person" links update the existing guest: seat from the file, VIP, and only fields that are empty
+    result.added.forEach((r, i) => {
+      if (!addSel.has(i) || !String(dupAction[i]).startsWith('link')) return
+      const g = r.possibleDupe.guest
+      const patch = { id: g.id }
+      for (const f of ['chinese_name', 'job_title', 'email', 'phone', 'original_company', 'notes']) if (r[f] && !g[f]) patch[f] = r[f]
+      if (r.vip_cocktail && !g.vip_cocktail) patch.vip_cocktail = true
+      if (dupAction[i] === 'link-move' && r.table_id && r.table_id !== g.table_id) Object.assign(patch, occ.place(g.id, r.table_id, r.seat))
+      if (Object.keys(patch).length > 1) patches.push(patch)
+    })
+    const inserts = result.added.filter((_, i) => addSel.has(i) && (dupAction[i] || 'new') === 'new').map((r, i) => {
       const place = r.table_id ? occ.place(`__new${i}`, r.table_id, r.seat) : { table_id: null, seat: null }
-      const { row_num, ...rest } = r
+      const { row_num, possibleDupe, dinner, ...rest } = r
       return { ...rest, ...place, source: 'import' }
     })
     await run(async () => {
@@ -186,7 +218,7 @@ function ReviewStep({ batch, records, onClose }) {
         {tab === 'added' && (
           <>
             <div className="row-between sticky-bar">
-              <span className="muted">New people in the file. Unticked rows are skipped.</span>
+              <span className="muted">New people in the file. Unticked rows are skipped.{dupCount > 0 && <> <b className="warn-text">{dupCount} look like someone already listed</b> — choose what to do in the last column.</>}</span>
               <span className="btn-group">
                 <button className="btn btn-sm" onClick={() => setAddSel(new Set(result.added.map((_, i) => i)))}>Select all</button>
                 <button className="btn btn-sm" onClick={() => setAddSel(new Set())}>None</button>
@@ -202,6 +234,23 @@ function ReviewStep({ batch, records, onClose }) {
                     <td>{affLabel(r.affiliation)}{r.original_company ? <span className="muted small"> ({r.original_company})</span> : ''}</td>
                     <td>{r.category}{r.pending ? ' (pending)' : ''}{notDinner(r) ? <span className="muted small"> · not at dinner?</span> : ''}</td>
                     <td>{r.table_id ? <span className="chip">{r.table_id}{r.seat ? `-${r.seat}` : ''}</span> : <span className="muted">no table</span>}</td>
+                    <td className="dupe-cell">
+                      {r.possibleDupe && (() => {
+                        const d = r.possibleDupe; const g = d.guest
+                        const where = d.inFile ? 'earlier in this file' : `${affLabel(g.affiliation)}, ${g.table_id ? `table ${g.table_id}` : 'unseated'}${g.list_owner ? `, ${g.list_owner}'s list` : ''}`
+                        return (
+                          <div className="dupe-pick">
+                            <span className="dupe-label" title={d.reasons.join(' · ')}>≈ {displayName(g)} ({where})</span>
+                            <select className="input input-sm" value={dupAction[i]} onChange={(e) => setDupAction((a) => ({ ...a, [i]: e.target.value }))}>
+                              {!d.inFile && <option value="link">Same person — keep {g.table_id ? `their seat at ${g.table_id}` : 'them unseated'}</option>}
+                              {!d.inFile && r.table_id && r.table_id !== g.table_id && <option value="link-move">Same person — move to {r.table_id}{r.seat ? `-${r.seat}` : ''}</option>}
+                              <option value="new">Different person — add</option>
+                              <option value="skip">Skip this row</option>
+                            </select>
+                          </div>
+                        )
+                      })()}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -233,7 +282,7 @@ function ReviewStep({ batch, records, onClose }) {
       <div className="modal-foot">
         <button className="btn btn-danger-ghost" onClick={dismiss} disabled={busy}>Discard import</button>
         <span className="grow" />
-        <span className="muted small">{addSel.size} to add · {overrideCount} overrides · {removeSel.size} to remove · current seating is saved to History first</span>
+        <span className="muted small">{result.added.filter((_, i) => addSel.has(i) && dupAction[i] === 'new').length} to add · {result.added.filter((_, i) => addSel.has(i) && String(dupAction[i]).startsWith('link')).length} linked · {overrideCount} overrides · {removeSel.size} to remove · current seating is saved to History first</span>
         <button className="btn" onClick={onClose}>Decide later</button>
         <button className="btn btn-primary" onClick={apply} disabled={busy}>{busy ? 'Applying…' : 'Apply selected'}</button>
       </div>

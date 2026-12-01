@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useClickOutside } from '../lib/useDismiss.js'
 import { useData, displayName, affLabel, companyLine, isVip } from '../lib/store.jsx'
 import VipStar from './Vip.jsx'
+import OwnerTag from './Owner.jsx'
 import { startDrag, clearDrag, getDragIds } from '../lib/drag.js'
 
 export default function TableDrawer({ tableId, onClose, onEditGuest, onDropIds, onMoveTable }) {
@@ -77,6 +78,7 @@ export default function TableDrawer({ tableId, onClose, onEditGuest, onDropIds, 
               <span className={!g.first_name && !g.last_name ? 'tbd' : ''}>{displayName(g)}</span>
               <VipStar g={g} />
               {g.chinese_name && <span className="cn">{g.chinese_name}</span>}
+              <OwnerTag owner={g.list_owner} />
               <span className="sub">{companyLine(g)}{g.category ? ` · ${g.category}` : ''}{g.pending ? ' · pending' : ''}</span>
             </button>
             <button className="icon-btn sm" title="Remove from table" onClick={() => assign([g.id], null)}>↩</button>

@@ -49,6 +49,14 @@ update public.guests
    set original_company = coalesce(original_company, trim(substring(affiliation from '\s[-–—]\s(.+)$'))),
        affiliation      = trim(regexp_replace(trim(substring(affiliation from '^(.+?)\s[-–—]\s')), '\s*\d{1,2}$', ''))
  where affiliation ~ '\s[-–—]\s';
+-- Added Dec 2026: whose guest list a guest came from (e.g. Jie / Ray), shown as a coloured tag
+alter table public.guests add column if not exists list_owner text;
+-- One-time: everyone already loaded before this column existed came from Jie's list
+do $$ begin
+  if not exists (select 1 from public.guests where list_owner is not null) then
+    update public.guests set list_owner = 'Jie';
+  end if;
+end $$;
 create index if not exists guests_table_idx       on public.guests (table_id);
 create index if not exists guests_affiliation_idx on public.guests (lower(affiliation));
 
@@ -202,15 +210,15 @@ begin
    where s.id = t.id;
 
   delete from public.guests where id is not null;
-  insert into public.guests (id, first_name, last_name, chinese_name, affiliation, original_company, job_title, email, phone,
+  insert into public.guests (id, first_name, last_name, chinese_name, affiliation, original_company, list_owner, job_title, email, phone,
                              category, pending, vip_cocktail, members_meeting, table_id, seat, source, source_ref,
                              notes, created_at, updated_at)
-  select s.id, s.first_name, s.last_name, s.chinese_name, coalesce(s.affiliation, ''), s.original_company, s.job_title, s.email, s.phone,
+  select s.id, s.first_name, s.last_name, s.chinese_name, coalesce(s.affiliation, ''), s.original_company, s.list_owner, s.job_title, s.email, s.phone,
          s.category, coalesce(s.pending, false), coalesce(s.vip_cocktail, false), coalesce(s.members_meeting, false),
          case when exists (select 1 from public.event_tables t where t.id = s.table_id) then s.table_id end,
          s.seat, s.source, s.source_ref, s.notes, coalesce(s.created_at, now()), now()
     from jsonb_to_recordset(v -> 'guests') as s(
-      id uuid, first_name text, last_name text, chinese_name text, affiliation text, original_company text, job_title text, email text,
+      id uuid, first_name text, last_name text, chinese_name text, affiliation text, original_company text, list_owner text, job_title text, email text,
       phone text, category text, pending boolean, vip_cocktail boolean, members_meeting boolean, table_id text,
       seat int, source text, source_ref text, notes text, created_at timestamptz);
   return v_backup;

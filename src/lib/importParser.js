@@ -17,6 +17,7 @@ const HEADER_ALIASES = {
   members_meeting: ['members meeting', '12/7 members meeting', '12.7members meeting'],
   vip_cocktail: ['vip cocktail', 'vip'],
   comment: ['comment', 'category', 'type', 'guest type'],
+  dinner: ['gala dinner', 'dinner', 'attending dinner'],
 }
 
 const clean = (v) => {
@@ -110,6 +111,14 @@ export function splitHostCompany(raw) {
 }
 
 const yes = (v) => /^(y|yes|true|1|✓|x)$/i.test(clean(v))
+/** VIP cocktail column: "Y", "Yes", or "VIP R" (VIP reception) all mean yes. */
+const yesVip = (v) => yes(v) || /^vip\b/i.test(clean(v))
+/** "Gala Dinner" column: explicit No / "No dinner" → false; blank → unknown (null). */
+const dinnerFlag = (v) => { const c = clean(v); return !c ? null : /^no\b/i.test(c) ? false : true }
+// Words that mark a guest category; anything else in a Comment column is kept as a note
+const CATEGORY_WORDS = /^(sponsor|member|associate member|chinese delegation|press|special guest|eventbrite registrant|exhibitor|staff|volunteer|photographer|members meeting only|vip|guest)$/i
+const isCategory = (v) => clean(v).split(/[\/，,]+/).map((x) => x.trim()).filter(Boolean)
+  .every((x) => CATEGORY_WORDS.test(x) || /^pending confirmation$/i.test(x))
 
 function parseCategory(raw) {
   const s = clean(raw)
@@ -130,6 +139,14 @@ export function parseGuestRows(rows) {
   const get = (r, key) => (map[key] === undefined ? '' : r[map[key]])
   const records = []
   let skipped = 0
+  // A company label repeated on many rows ("Dr. Vijay team 1" for a whole table) is a table label: keep its number.
+  // A label numbered per row ("Angel Yeast 1", "Angel Yeast 2"…) is a seat count: drop the number.
+  const affCount = new Map()
+  for (let i = index + 1; i < rows.length; i++) {
+    const v = clean(get(rows[i] || [], 'affiliation'))
+    if (v) affCount.set(v, (affCount.get(v) || 0) + 1)
+  }
+  const tidyAff = (v) => ((affCount.get(v) || 0) > 1 && /\d$/.test(v) ? v : cleanAffiliation(v))
   for (let i = index + 1; i < rows.length; i++) {
     const r = rows[i] || []
     let first = clean(get(r, 'first_name'))
@@ -144,7 +161,7 @@ export function parseGuestRows(rows) {
     const affiliationRaw = clean(get(r, 'affiliation'))
     // "BDO - Taft Law" = seated with host BDO, guest's own company Taft Law
     const split = splitHostCompany(affiliationRaw)
-    let affiliation = /^none$/i.test(split.host) ? '' : cleanAffiliation(split.host)
+    let affiliation = /^none$/i.test(split.host) ? '' : split.host === affiliationRaw ? tidyAff(affiliationRaw) : cleanAffiliation(split.host)
     let original_company = clean(get(r, 'original_company')) || split.original
     // A hosting company named in a "Host" or 2nd "Comment" column: group the guest under the host and
     // keep the company they wrote as their original company (e.g. Eton ICT hosted by CGCC-USA).
@@ -158,7 +175,9 @@ export function parseGuestRows(rows) {
       }
     }
     const tableCell = parseTableCell(get(r, 'table'))
-    const { category, pending } = parseCategory(get(r, 'comment'))
+    const commentRaw = clean(get(r, 'comment'))
+    const { category, pending } = isCategory(commentRaw) ? parseCategory(commentRaw) : { category: '', pending: false }
+    const commentNote = commentRaw && !isCategory(commentRaw) && !/^[-\u2013\u2014.`'"\s]*$/.test(commentRaw) ? commentRaw : ''
     const rec = {
       row_num: i + 1,
       first_name: first,
@@ -171,11 +190,13 @@ export function parseGuestRows(rows) {
       phone: opt(get(r, 'phone')),
       category,
       pending,
-      vip_cocktail: yes(get(r, 'vip_cocktail')),
+      vip_cocktail: yesVip(get(r, 'vip_cocktail')),
       members_meeting: yes(get(r, 'members_meeting')),
       table_id: tableCell.table_id,
       seat: tableCell.seat,
       source_ref: tableCell.code,
+      notes: commentNote,
+      dinner: dinnerFlag(get(r, 'dinner')),
     }
     // Skip rows that have nothing but a table code
     if (!rec.first_name && !rec.last_name && !rec.affiliation && !rec.email) {
@@ -192,4 +213,29 @@ export function pickSheet(sheets) {
   const preferred = sheets.find((s) => /general attendance/i.test(s.sheet) && !/copy/i.test(s.sheet))
   if (preferred && findHeader(preferred.data)) return preferred
   return sheets.find((s) => findHeader(s.data)) || null
+}
+
+/**
+ * Options applied to a whole file when it is staged:
+ *  owner  – whose guest list it is (tag on every guest)
+ *  vip    – mark everyone VIP
+ *  assign – [{ id, capacity }] tables to seat named guests at, in file order (rows that already have a table keep it)
+ * Returns { records, seated, leftOver }.
+ */
+export function applyBatchOptions(records, { owner = '', vip = false, assign = [] } = {}) {
+  const slots = assign.flatMap((t) => Array.from({ length: t.capacity }, (_, i) => ({ table_id: t.id, seat: i + 1 })))
+  let n = 0
+  let leftOver = 0
+  const out = records.map((r) => {
+    const o = { ...r }
+    if (owner) o.list_owner = owner
+    if (vip) o.vip_cocktail = true
+    if (slots.length && (r.first_name || r.last_name) && !r.table_id && r.dinner !== false) {
+      const s = slots[n++]
+      if (s) Object.assign(o, s, { source_ref: `${s.table_id}-${s.seat}` })
+      else leftOver++
+    }
+    return o
+  })
+  return { records: out, seated: Math.min(n, slots.length), leftOver }
 }

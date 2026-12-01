@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Backdrop from './Backdrop.jsx'
 import VipStar from './Vip.jsx'
+import OwnerTag from './Owner.jsx'
 import { useData, displayName, affLabel } from '../lib/store.jsx'
 import { findSimilarGuests, findTbdSeats, normName } from '../lib/similar.js'
 
 const EMPTY = {
   first_name: '', last_name: '', chinese_name: '', affiliation: '', job_title: '', email: '', phone: '',
-  original_company: '', category: '', pending: false, vip_cocktail: false, members_meeting: false, table_id: '', notes: '',
+  original_company: '', list_owner: '', category: '', pending: false, vip_cocktail: false, members_meeting: false, table_id: '', notes: '',
 }
 const CATEGORIES = ['Sponsor', 'Member', 'Chinese Delegation', 'Press', 'Special guest', 'Eventbrite Registrant', 'Exhibitor', 'Staff', 'Volunteer', 'Photographer']
 
@@ -17,6 +18,7 @@ export default function GuestModal({ guest, onClose, onOpenGuest }) {
   const set = (k) => (e) => setF((s) => ({ ...s, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }))
 
   const affiliations = useMemo(() => [...new Set(guests.map((g) => g.affiliation).filter(Boolean))].sort(), [guests])
+  const ownerOptions = useMemo(() => [...new Set(['Jie', 'Ray', ...guests.map((g) => g.list_owner).filter(Boolean)])], [guests])
   const origCompanies = useMemo(() => [...new Set(guests.map((g) => g.original_company).filter(Boolean))].sort(), [guests])
   const categories = useMemo(() => [...new Set([...CATEGORIES, ...guests.map((g) => g.category).filter(Boolean)])], [guests])
 
@@ -41,7 +43,7 @@ export default function GuestModal({ guest, onClose, onOpenGuest }) {
 
   const buildRec = () => ({
     first_name: f.first_name.trim(), last_name: f.last_name.trim(), chinese_name: (f.chinese_name || '').trim(),
-    affiliation: f.affiliation.trim(), original_company: (f.original_company || '').trim(), job_title: (f.job_title || '').trim(), email: (f.email || '').trim().toLowerCase(), phone: (f.phone || '').trim(),
+    affiliation: f.affiliation.trim(), original_company: (f.original_company || '').trim(), list_owner: (f.list_owner || '').trim(), job_title: (f.job_title || '').trim(), email: (f.email || '').trim().toLowerCase(), phone: (f.phone || '').trim(),
     category: (f.category || '').trim(), pending: f.pending, vip_cocktail: f.vip_cocktail, members_meeting: f.members_meeting,
     table_id: f.table_id || null, notes: f.notes?.trim() || '',
   })
@@ -69,7 +71,7 @@ export default function GuestModal({ guest, onClose, onOpenGuest }) {
     <Backdrop onClose={onClose}>
       <form className="modal" onSubmit={save}>
         <div className="modal-head">
-          <h3>{isNew ? 'Add guest' : <>Edit {displayName(guest)} <VipStar g={guest} /></>}</h3>
+          <h3>{isNew ? 'Add guest' : <>Edit {displayName(guest)} <VipStar g={guest} /> <OwnerTag owner={guest.list_owner} /></>}</h3>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">×</button>
         </div>
         <div className="grid2">
@@ -83,6 +85,10 @@ export default function GuestModal({ guest, onClose, onOpenGuest }) {
           <label>Original company <span className="hint-inline">if different from the affiliation they sit with</span>
             <input className="input" list="orig-list" value={f.original_company || ''} onChange={set('original_company')} placeholder="e.g. Taft Law" />
             <datalist id="orig-list">{origCompanies.map((a) => <option key={a} value={a} />)}</datalist>
+          </label>
+          <label>Guest list (whose guest) <OwnerTag owner={f.list_owner} />
+            <input className="input" list="owner-opts" value={f.list_owner || ''} onChange={set('list_owner')} placeholder="e.g. Jie or Ray" />
+            <datalist id="owner-opts">{ownerOptions.map((o) => <option key={o} value={o} />)}</datalist>
           </label>
           <label>Job title<input className="input" value={f.job_title || ''} onChange={set('job_title')} /></label>
           <label>Category

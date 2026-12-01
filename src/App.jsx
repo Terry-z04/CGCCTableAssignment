@@ -23,7 +23,8 @@ function Shell({ session, account }) {
   const [importModal, setImportModal] = useState(null) // { batch? }
   const [pwModal, setPwModal] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
-  const pending = batches[0]
+  // Review imports in the order they were staged (oldest first)
+  const pending = [...batches].sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)))[0]
 
   return (
     <div className="app">

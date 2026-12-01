@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useData, displayName, affKey, affLabel, isVip } from '../lib/store.jsx'
 import VipStar from './Vip.jsx'
+import OwnerTag from './Owner.jsx'
 import { startDrag, clearDrag } from '../lib/drag.js'
 
 export default function GuestPanel({ onAddGuest, onEditGuest, onAssign }) {
@@ -9,10 +10,12 @@ export default function GuestPanel({ onAddGuest, onEditGuest, onAssign }) {
   const [filter, setFilter] = useState('all') // all | unseated | seated
   const [category, setCategory] = useState('')
   const [vipOnly, setVipOnly] = useState(false)
+  const [owner, setOwner] = useState('')
   const [selected, setSelected] = useState(() => new Set())
   const [collapsed, setCollapsed] = useState(() => new Set())
   const [target, setTarget] = useState('')
 
+  const owners = useMemo(() => [...new Set(guests.map((g) => g.list_owner).filter(Boolean))].sort(), [guests])
   const categories = useMemo(
     () => [...new Set(guests.map((g) => g.category).filter(Boolean))].sort(),
     [guests],
@@ -26,8 +29,9 @@ export default function GuestPanel({ onAddGuest, onEditGuest, onAssign }) {
       if (filter === 'seated' && !g.table_id) continue
       if (category && g.category !== category) continue
       if (vipOnly && !isVip(g)) continue
+      if (owner && (g.list_owner || '') !== owner) continue
       if (needle) {
-        const hay = [g.first_name, g.last_name, g.chinese_name, g.affiliation, g.original_company, g.email, g.table_id].join(' ').toLowerCase()
+        const hay = [g.first_name, g.last_name, g.chinese_name, g.affiliation, g.original_company, g.list_owner, g.email, g.table_id].join(' ').toLowerCase()
         if (!hay.includes(needle)) continue
       }
       const k = affKey(g.affiliation)
@@ -40,7 +44,7 @@ export default function GuestPanel({ onAddGuest, onEditGuest, onAssign }) {
     const hasUnseated = (grp) => (grp.items.some((g) => !g.table_id) ? 0 : 1)
     arr.sort((a, b) => hasUnseated(a) - hasUnseated(b) || a.label.localeCompare(b.label))
     return arr
-  }, [guests, q, filter, category, vipOnly])
+  }, [guests, q, filter, category, vipOnly, owner])
 
   const toggle = (id) => setSelected((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n })
   const toggleGroup = (grp) => setSelected((s) => {
@@ -84,6 +88,12 @@ export default function GuestPanel({ onAddGuest, onEditGuest, onAssign }) {
             <option value="">All categories</option>
             {categories.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
+          {owners.length > 0 && (
+            <select className="input input-sm" value={owner} onChange={(e) => setOwner(e.target.value)} title="Whose guest list">
+              <option value="">All lists</option>
+              {owners.map((o) => <option key={o} value={o}>{o}'s</option>)}
+            </select>
+          )}
           <label className="check vip-check"><input type="checkbox" checked={vipOnly} onChange={(e) => setVipOnly(e.target.checked)} /> <span className="vip">★</span> VIPs</label>
           <button className="link" onClick={() => setCollapsed(allCollapsed ? new Set() : new Set(groups.map((g) => g.key)))}>
             {allCollapsed ? 'Expand all' : 'Collapse all'}
@@ -124,6 +134,7 @@ export default function GuestPanel({ onAddGuest, onEditGuest, onAssign }) {
                     <VipStar g={g} />
                     {g.chinese_name && <span className="cn">{g.chinese_name}</span>}
                     {g.original_company && <span className="orig" title="Original company">{g.original_company}</span>}
+                    <OwnerTag owner={g.list_owner} />
                     {g.pending && <span className="pill pill-pending" title="Pending confirmation">pending</span>}
                   </button>
                   {g.table_id ? <span className="chip">{g.table_id}</span> : <span className="chip chip-none">—</span>}

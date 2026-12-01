@@ -1,12 +1,13 @@
 // Compare an incoming guest list (import batch) with what is in the app.
 import { affKey } from './names.js'
-import { similarAffiliation } from './similar.js'
+import { similarAffiliation, findSimilarGuests } from './similar.js'
 
 export const FIELD_LABELS = {
   first_name: 'First name',
   last_name: 'Last name',
   chinese_name: 'Chinese name',
   affiliation: 'Affiliation',
+  list_owner: 'Guest list',
   original_company: 'Original company',
   job_title: 'Job title',
   email: 'Email',
@@ -72,9 +73,15 @@ export function reconcile(records, guests) {
     used.add(match.id)
 
     const diffs = []
+    // Someone already on another person's list: keep what's in the app unless the app field is empty
+    const foreign = !!(rec.list_owner && match.list_owner && !same(rec.list_owner, match.list_owner))
     for (const f of TEXT_FIELDS) {
       if (!rec[f]) continue // blank in the file never wipes app data
-      if (!same(rec[f], match[f])) diffs.push({ field: f, app: match[f] ?? '', file: rec[f], defaultChoice: 'file' })
+      if (!same(rec[f], match[f])) diffs.push({ field: f, app: match[f] ?? '', file: rec[f], defaultChoice: foreign && match[f] ? 'app' : 'file' })
+    }
+    if (rec.list_owner && !same(rec.list_owner, match.list_owner)) {
+      // Someone already on another person's list stays theirs unless you choose otherwise
+      diffs.push({ field: 'list_owner', app: match.list_owner || '', file: rec.list_owner, defaultChoice: match.list_owner ? 'app' : 'file' })
     }
     if (!!rec.pending !== !!match.pending) {
       diffs.push({ field: 'pending', app: !!match.pending, file: !!rec.pending, defaultChoice: 'file' })
@@ -99,14 +106,37 @@ export function reconcile(records, guests) {
 
   // Guests from earlier imports that this file doesn't mention. Suggest removing (pre-tick) the ones whose
   // seat the file now gives to someone else, and unnamed TBD seats the file no longer reserves.
+  // Only tables this file actually covers count (a partial file must not wipe everyone else's TBD seats),
+  // and a file that belongs to one person's list (e.g. Ray's) is only compared with that person's guests.
   const claimed = new Map()
   for (const rec of records) if (rec.table_id && rec.seat) claimed.set(`${rec.table_id}-${rec.seat}`, rec)
+  const fileTables = new Set(records.map((r) => r.table_id).filter(Boolean))
+  const owners = new Set(records.map((r) => (r.list_owner || '').toLowerCase()))
+  const fileOwner = owners.size === 1 ? [...owners][0] : ''
   const missing = guests
     .filter((g) => !used.has(g.id) && g.source === 'import')
+    .filter((g) => !fileOwner || (g.list_owner || '').toLowerCase() === fileOwner)
     .map((g) => {
       const by = g.table_id && g.seat ? claimed.get(`${g.table_id}-${g.seat}`) : null
-      const tbd = !nameKey(g)
+      const tbd = !nameKey(g) && fileTables.has(g.table_id)
       return { ...g, replacedBy: by || null, suggestRemove: !!by || tbd, reason: by ? 'seat taken in file' : tbd ? 'TBD seat no longer in file' : '' }
     })
-  return { added, changed, unchanged, missing }
+
+  // New rows that look like someone already in the app (or earlier in this same file)
+  const pool = guests.filter((g) => !used.has(g.id))
+  const seen = []
+  const addedOut = added.map((rec, i) => {
+    let dupe = null
+    if (nameKey(rec) || emailKey(rec.email)) {
+      const best = findSimilarGuests(rec, [...pool, ...seen], null, { loose: true })[0]
+      if (best && best.score >= 55) {
+        const inFile = String(best.guest.id).startsWith('__file')
+        // Strong matches default to "same person"; weaker ones are only flagged
+        dupe = { ...best, inFile, defaultLink: !inFile && best.score >= 70 }
+      }
+      seen.push({ ...rec, id: `__file${i}` })
+    }
+    return dupe ? { ...rec, possibleDupe: dupe } : rec
+  })
+  return { added: addedOut, changed, unchanged, missing }
 }
