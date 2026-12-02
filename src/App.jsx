@@ -13,7 +13,7 @@ import { downloadSeatingExcel } from './lib/excel.js'
 import UserMenu from './components/UserMenu.jsx'
 
 function Shell({ session, account }) {
-  const { loading, error, batches, reload, guests, tables } = useData()
+  const { loading, error, batches, reload, guests, tables, missingColumns } = useData()
   const [exporting, setExporting] = useState(false)
   const exportExcel = async () => {
     setExporting(true)
@@ -57,6 +57,12 @@ function Shell({ session, account }) {
         </div>
       )}
       {error && <div className="banner banner-error">Could not load data: {error}</div>}
+      {!isDemo && missingColumns.length > 0 && (
+        <div className="banner banner-error no-print">
+          The database needs an update: re-run <code>supabase/schema.sql</code> in the Supabase SQL Editor
+          (missing: {missingColumns.join(', ')}). Until then guest-list tags, “not attending dinner” and head-table tags can’t be saved.
+        </div>
+      )}
 
       <main>
         {loading ? <div className="loading">Loading…</div> : (

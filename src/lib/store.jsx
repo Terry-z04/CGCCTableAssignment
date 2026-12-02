@@ -155,8 +155,14 @@ export function DataProvider({ children }) {
   }, [run])
   const updateTable = useCallback((id, patch) => run(() => backend.updateTable(id, patch)), [run])
 
+  // Columns added in Dec 2026: if the database hasn't been updated (schema.sql not re-run), say so
+  const missingColumns = useMemo(() => {
+    const g = guests[0]
+    return g ? ['original_company', 'list_owner', 'attending_dinner', 'head_table'].filter((c) => !(c in g)) : []
+  }, [guests])
+
   const value = {
-    tables, guests, batches, loading, error, reload, tableById, stats,
+    missingColumns, tables, guests, batches, loading, error, reload, tableById, stats,
     assign, assignMany, updateMany, addGuest, updateGuest, deleteGuests, updateTable, run,
   }
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
