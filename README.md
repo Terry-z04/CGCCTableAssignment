@@ -51,7 +51,7 @@ Either
 - **In the app**: *Import list* → choose the RSVP `.xlsx` (or Google Sheets → File → Download → .xlsx/.csv) → *Review differences* → *Apply selected*; or
 - **SQL**: `npm run import-sql -- "path/to/RSVP.xlsx" --direct` writes `supabase/imports/initial-load-*.sql`; paste it into the SQL Editor (only works while the guest list is empty).
 
-Later updates: `npm run import-sql -- "new-file.xlsx" [--owner Ray] [--vip] [--assign L1,L2]` (without `--direct`) stages the file; the next time anyone opens the app a banner says *Import waiting for review*.
+Later updates: `npm run import-sql -- "new-file.xlsx" [--owner Ray] [--vip] [--head --assign L1,L2]` (without `--direct`) stages the file; the next time anyone opens the app a banner says *Import waiting for review*. `--head` tags everyone in the file “Head table” (the VIP list for the long tables).
 
 How the sheet is read: the **Table** column uses `table-seat` codes (`5-7`, `P-24-3`). Excel/Sheets turns `1-1 … 12-31` into dates, so those are read back as month = table, day = seat. Tables 1–14 become **P1–P14**. Company names like `Angel Yeast 3` / `CGTN2` are grouped as `Angel Yeast` / `CGTN`. Rows with no name are kept as **TBD** placeholder seats.
 

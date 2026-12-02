@@ -224,7 +224,7 @@ export function pickSheet(sheets) {
  *  assign – [{ id, capacity }] tables to seat named guests at, in file order (rows that already have a table keep it)
  * Returns { records, seated, leftOver }.
  */
-export function applyBatchOptions(records, { owner = '', vip = false, assign = [] } = {}) {
+export function applyBatchOptions(records, { owner = '', vip = false, headTable = false, assign = [] } = {}) {
   const slots = assign.flatMap((t) => Array.from({ length: t.capacity }, (_, i) => ({ table_id: t.id, seat: i + 1 })))
   let n = 0
   let leftOver = 0
@@ -232,6 +232,7 @@ export function applyBatchOptions(records, { owner = '', vip = false, assign = [
     const o = { ...r }
     if (owner) o.list_owner = owner
     if (vip) o.vip_cocktail = true
+    if (headTable) o.head_table = true
     if (slots.length && (r.first_name || r.last_name) && !r.table_id && r.attending_dinner !== false && r.dinner !== false) {
       const s = slots[n++]
       if (s) Object.assign(o, s, { source_ref: `${s.table_id}-${s.seat}` })

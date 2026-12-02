@@ -16,6 +16,7 @@ export const companyLine = (g) =>
     : affLabel(g.affiliation)
 export const isVip = (g) => !!g.vip_cocktail
 export const noDinner = (g) => g.attending_dinner === false
+export const isHeadTable = (g) => !!g.head_table
 
 /** Lowest free seat number at a table, given seats already taken. */
 function nextFreeSeat(taken, capacity) {

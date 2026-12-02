@@ -341,3 +341,7 @@ form.modal label { display: flex; flex-direction: column; gap: 4px; font-size: 1
 
 .filter-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .filter-row .input-sm { width: 100%; min-width: 0; }
+
+/* Head-table guests (VIP list for the long tables) */
+.head-tag { margin-left: 5px; display: inline-block; font-size: 10.5px; font-weight: 700; line-height: 1.5; padding: 0 6px; border-radius: 4px;
+  color: var(--navy, #1a2340); background: #eef1f8; border: 1px solid #1a2340; letter-spacing: .2px; white-space: nowrap; }

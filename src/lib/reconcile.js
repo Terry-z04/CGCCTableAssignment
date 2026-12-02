@@ -15,6 +15,7 @@ export const FIELD_LABELS = {
   category: 'Category',
   pending: 'Pending confirmation',
   attending_dinner: 'Attending dinner',
+  head_table: 'Head table',
   table_id: 'Table',
 }
 const TEXT_FIELDS = ['first_name', 'last_name', 'chinese_name', 'affiliation', 'original_company', 'job_title', 'email', 'phone', 'category']
@@ -87,6 +88,10 @@ export function reconcile(records, guests) {
     // Only an explicit "No" in the file changes dinner attendance (a blank cell says nothing)
     if (rec.attending_dinner === false && match.attending_dinner !== false) {
       diffs.push({ field: 'attending_dinner', app: true, file: false, defaultChoice: match.table_id ? 'app' : 'file' })
+    }
+    // The head-table tag is only ever added by an import (untagging is done in the app)
+    if (rec.head_table && !match.head_table) {
+      diffs.push({ field: 'head_table', app: false, file: true, defaultChoice: 'file' })
     }
     if (!!rec.pending !== !!match.pending) {
       diffs.push({ field: 'pending', app: !!match.pending, file: !!rec.pending, defaultChoice: 'file' })

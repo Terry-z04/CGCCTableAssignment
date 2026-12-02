@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Backdrop from './Backdrop.jsx'
 import VipStar from './Vip.jsx'
-import OwnerTag from './Owner.jsx'
+import OwnerTag, { HeadTag } from './Owner.jsx'
 import { useData, displayName, affLabel } from '../lib/store.jsx'
 import { findSimilarGuests, findTbdSeats, normName } from '../lib/similar.js'
 
 const EMPTY = {
   first_name: '', last_name: '', chinese_name: '', affiliation: '', job_title: '', email: '', phone: '',
-  original_company: '', list_owner: '', category: '', pending: false, attending_dinner: true, vip_cocktail: false, members_meeting: false, table_id: '', notes: '',
+  original_company: '', list_owner: '', category: '', pending: false, attending_dinner: true, vip_cocktail: false, members_meeting: false, head_table: false, table_id: '', notes: '',
 }
 const CATEGORIES = ['Sponsor', 'Member', 'Chinese Delegation', 'Press', 'Special guest', 'Eventbrite Registrant', 'Exhibitor', 'Staff', 'Volunteer', 'Photographer']
 
@@ -46,6 +46,7 @@ export default function GuestModal({ guest, onClose, onOpenGuest }) {
     affiliation: f.affiliation.trim(), original_company: (f.original_company || '').trim(), list_owner: (f.list_owner || '').trim(), job_title: (f.job_title || '').trim(), email: (f.email || '').trim().toLowerCase(), phone: (f.phone || '').trim(),
     category: (f.category || '').trim(), pending: f.pending, vip_cocktail: f.vip_cocktail, members_meeting: f.members_meeting,
     attending_dinner: f.attending_dinner !== false,
+    head_table: !!f.head_table,
     table_id: f.attending_dinner === false ? null : f.table_id || null, notes: f.notes?.trim() || '',
   })
 
@@ -72,7 +73,7 @@ export default function GuestModal({ guest, onClose, onOpenGuest }) {
     <Backdrop onClose={onClose}>
       <form className="modal" onSubmit={save}>
         <div className="modal-head">
-          <h3>{isNew ? 'Add guest' : <>Edit {displayName(guest)} <VipStar g={guest} /> <OwnerTag owner={guest.list_owner} /></>}</h3>
+          <h3>{isNew ? 'Add guest' : <>Edit {displayName(guest)} <VipStar g={guest} /> <OwnerTag owner={guest.list_owner} /> <HeadTag g={guest} /></>}</h3>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">×</button>
         </div>
         <div className="grid2">
@@ -146,6 +147,7 @@ export default function GuestModal({ guest, onClose, onOpenGuest }) {
           <label title="Untick for guests who come to the event but not the gala dinner: they stay on the guest list without a table"><input type="checkbox" checked={f.attending_dinner !== false} onChange={set('attending_dinner')} /> Attending gala dinner</label>
           <label><input type="checkbox" checked={!!f.pending} onChange={set('pending')} /> Pending confirmation</label>
           <label><input type="checkbox" checked={!!f.vip_cocktail} onChange={set('vip_cocktail')} /> <span className="vip">★</span> VIP cocktail (VIP)</label>
+          <label title="From the VIP list that sits at the long tables (L1, L2)"><input type="checkbox" checked={!!f.head_table} onChange={set('head_table')} /> Head table guest</label>
           <label><input type="checkbox" checked={!!f.members_meeting} onChange={set('members_meeting')} /> Members meeting</label>
         </div>
         <div className="modal-foot">

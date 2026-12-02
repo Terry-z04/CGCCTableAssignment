@@ -42,9 +42,9 @@ export function buildSeatingSheets(guests, tables) {
     fullName(a).localeCompare(fullName(b))
   const guestCells = (g) => [
     txt(g.first_name), txt(g.last_name), txt(g.chinese_name), txt(g.affiliation), txt(g.original_company), txt(g.job_title), txt(g.category),
-    yn(g.pending), yn(g.vip_cocktail), yn(g.members_meeting), txt(g.email), txt(g.phone), txt(g.notes),
+    yn(g.pending), yn(g.vip_cocktail), yn(g.head_table), yn(g.members_meeting), txt(g.email), txt(g.phone), txt(g.notes),
   ]
-  const EMPTY_GUEST = Array.from({ length: 13 }, () => txt(null))
+  const EMPTY_GUEST = Array.from({ length: 14 }, () => txt(null))
   const STATUS_STYLE = {
     Seated: {},
     'TBD name': { color: '#8a6400' },
@@ -72,7 +72,7 @@ export function buildSeatingSheets(guests, tables) {
 
   const byTableRows = [
     head(['Table', 'Seat', 'Status', 'Guest List', 'Table Type', 'First Name', 'Last Name', 'Chinese Name', 'Affiliation', 'Original Company', 'Job Title',
-      'Category', 'Pending', 'VIP Cocktail', 'Members Meeting', 'Email', 'Phone', 'Notes']),
+      'Category', 'Pending', 'VIP Cocktail', 'Head Table', 'Members Meeting', 'Email', 'Phone', 'Notes']),
   ]
   const guestsAt = new Map()
   for (const g of guests) if (g.table_id && byId.has(g.table_id)) guestsAt.set(g.table_id, [...(guestsAt.get(g.table_id) || []), g])
@@ -115,10 +115,10 @@ export function buildSeatingSheets(guests, tables) {
     return ka.localeCompare(kb) || (a.first_name || '').localeCompare(b.first_name || '')
   })
   const azRows = [
-    head(['Last Name', 'First Name', 'Chinese Name', 'Affiliation', 'Original Company', 'VIP', 'Guest List', 'Table', 'Seat']),
+    head(['Last Name', 'First Name', 'Chinese Name', 'Affiliation', 'Original Company', 'VIP', 'Head Table', 'Guest List', 'Table', 'Seat']),
     ...az.map((g) => [
       txt(g.last_name || (!g.first_name ? 'TBD' : '')), txt(g.first_name), txt(g.chinese_name), txt(g.affiliation),
-      txt(g.original_company), { ...txt(g.vip_cocktail ? '★' : ''), color: '#b08a00' }, ownerCell(g),
+      txt(g.original_company), { ...txt(g.vip_cocktail ? '★' : ''), color: '#b08a00' }, { ...txt(g.head_table ? 'Head table' : ''), fontWeight: 'bold', color: '#1a2340' }, ownerCell(g),
       { ...txt(g.table_id || (g.attending_dinner === false ? 'Not at dinner' : 'Unseated')), fontWeight: 'bold' }, num(g.seat),
     ]),
   ]
@@ -145,8 +145,8 @@ export function buildSeatingSheets(guests, tables) {
 
   const w = (...widths) => widths.map((width) => ({ width }))
   return [
-    { sheet: 'By Table', data: byTableRows, stickyRowsCount: 1, columns: w(9, 6, 13, 10, 10, 16, 16, 12, 36, 24, 30, 20, 8, 11, 15, 30, 16, 24) },
-    { sheet: 'Guests A-Z', data: azRows, stickyRowsCount: 1, columns: w(18, 18, 12, 36, 24, 5, 10, 10, 6) },
+    { sheet: 'By Table', data: byTableRows, stickyRowsCount: 1, columns: w(9, 6, 13, 10, 10, 16, 16, 12, 36, 24, 30, 20, 8, 11, 11, 15, 30, 16, 24) },
+    { sheet: 'Guests A-Z', data: azRows, stickyRowsCount: 1, columns: w(18, 18, 12, 36, 24, 5, 11, 10, 10, 6) },
     { sheet: 'Table Summary', data: summaryRows, stickyRowsCount: 1, columns: w(9, 10, 9, 8, 7, 70, 30) },
   ]
 }

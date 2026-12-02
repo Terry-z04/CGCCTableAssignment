@@ -2,10 +2,11 @@
 // Turn an RSVP workbook (.xlsx / .csv) into SQL you paste into Supabase → SQL Editor.
 //
 //   node scripts/build-import-sql.mjs <file> [--sheet "General Attendance"] [--direct] [--out path.sql]
-//        [--owner Ray] [--vip] [--assign L1,L2]
+//        [--owner Ray] [--vip] [--head] [--assign L1,L2]
 //
 //   --owner NAME   tag every guest with whose list they came from (shown as a coloured tag)
 //   --vip          mark every guest in the file as VIP
+//   --head         tag everyone in the file "Head table"
 //   --assign T,..  seat guests in file order at these tables (fills each table's seats, rest unseated)
 //
 //   default   → stages the rows as a pending import; the app then shows the review pop-up
@@ -40,7 +41,7 @@ const { records: parsed, skipped } = parseGuestRows(sheet.data)
 const owner = opt('owner')
 const assignTo = (opt('assign') || '').split(',').map((t) => t.trim().toUpperCase()).filter(Boolean)
 const { records, seated, leftOver } = applyBatchOptions(parsed, {
-  owner, vip: args.includes('--vip'), assign: assignTo.map((id) => ({ id, capacity: /^L\d$/.test(id) ? 20 : 12 })),
+  owner, vip: args.includes('--vip'), headTable: args.includes('--head'), assign: assignTo.map((id) => ({ id, capacity: /^L\d$/.test(id) ? 20 : 12 })),
 })
 
 const q = (v) => (v === null || v === undefined || v === '' ? 'null' : `'${String(v).replace(/'/g, "''")}'`)
@@ -51,8 +52,8 @@ const label = `${owner ? owner + "'s list · " : ''}${path.basename(file)} · ${
 let sql = `-- Generated ${new Date().toISOString()} from ${label}\n-- ${records.length} guests (${skipped} empty rows skipped)\n-- CONTAINS PERSONAL DATA — do not commit.\nbegin;\n`
 if (direct) {
   sql += `-- Direct load: only for an empty guest list\ndo $$ begin if exists (select 1 from public.guests) then raise exception 'guests table is not empty – use the staged import instead'; end if; end $$;\n`
-  sql += 'insert into public.guests (first_name,last_name,chinese_name,affiliation,original_company,list_owner,attending_dinner,job_title,email,phone,category,pending,vip_cocktail,members_meeting,table_id,seat,source,source_ref) values\n'
-  sql += records.map((r) => `(${[q(r.first_name), q(r.last_name), q(r.chinese_name), `'${(r.affiliation || '').replace(/'/g, "''")}'`, q(r.original_company), q(r.list_owner), b(r.attending_dinner !== false), q(r.job_title), q(r.email), q(r.phone), q(r.category), b(r.pending), b(r.vip_cocktail), b(r.members_meeting), q(r.table_id), n(r.seat), q('import'), q(r.source_ref)].join(',')})`).join(',\n')
+  sql += 'insert into public.guests (first_name,last_name,chinese_name,affiliation,original_company,list_owner,attending_dinner,head_table,job_title,email,phone,category,pending,vip_cocktail,members_meeting,table_id,seat,source,source_ref) values\n'
+  sql += records.map((r) => `(${[q(r.first_name), q(r.last_name), q(r.chinese_name), `'${(r.affiliation || '').replace(/'/g, "''")}'`, q(r.original_company), q(r.list_owner), b(r.attending_dinner !== false), b(r.head_table), q(r.job_title), q(r.email), q(r.phone), q(r.category), b(r.pending), b(r.vip_cocktail), b(r.members_meeting), q(r.table_id), n(r.seat), q('import'), q(r.source_ref)].join(',')})`).join(',\n')
   sql += ';\n'
 } else {
   sql += `with b as (insert into public.import_batches (label, source, row_count) values (${q(label)}, 'cowork', ${records.length}) returning id)\n`

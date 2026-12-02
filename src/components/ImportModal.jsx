@@ -6,7 +6,7 @@ import { pickSheet, parseGuestRows, findHeader, applyBatchOptions } from '../lib
 import { reconcile, FIELD_LABELS } from '../lib/reconcile.js'
 
 const fmt = (field, v) => {
-  if (field === 'pending' || field === 'attending_dinner') return v ? 'Yes' : 'No'
+  if (field === 'pending' || field === 'attending_dinner' || field === 'head_table') return v ? 'Yes' : 'No'
   if (v === null || v === undefined || v === '') return '—'
   return String(v)
 }
@@ -47,7 +47,7 @@ function UploadStep({ onStaged, onClose }) {
     try {
       const o = owner.trim()
       const assign = seatAt === 'long' ? tables.filter((t) => t.kind === 'long') : []
-      const { records } = applyBatchOptions(parsed.records, { owner: o, vip: vipAll, assign })
+      const { records } = applyBatchOptions(parsed.records, { owner: o, vip: vipAll, headTable: seatAt === 'long', assign })
       const batch = await backend.createBatch(`${o ? `${o}'s list · ` : ''}${fileName} · ${sheetName}`, fileName, records)
       onStaged(batch, records)
     } catch (ex) { setErr(ex.message) } finally { setBusy(false) }
@@ -72,7 +72,7 @@ function UploadStep({ onStaged, onClose }) {
         </label>
         <div className="checks import-opts">
           <label><input type="checkbox" checked={vipAll} onChange={(e) => setVipAll(e.target.checked)} /> <span className="vip">★</span> Everyone in this file is a VIP</label>
-          <label><input type="checkbox" checked={seatAt === 'long'} onChange={(e) => setSeatAt(e.target.checked ? 'long' : '')} /> Head table: seat them at the long tables (L1, L2) in file order</label>
+          <label><input type="checkbox" checked={seatAt === 'long'} onChange={(e) => setSeatAt(e.target.checked ? 'long' : '')} /> Head table list: tag them “Head table” and seat them at the long tables (L1, L2) in file order</label>
         </div>
         {parsed && (parsed.headerFound
           ? <p className="ok">Found <b>{parsed.records.length}</b> guests in “{sheetName}” ({parsed.records.filter((r) => r.table_id).length} with a table).</p>
@@ -138,6 +138,7 @@ function ReviewStep({ batch, records, onClose }) {
       const patch = { id: g.id }
       for (const f of ['chinese_name', 'job_title', 'email', 'phone', 'original_company', 'notes']) if (r[f] && !g[f]) patch[f] = r[f]
       if (r.vip_cocktail && !g.vip_cocktail) patch.vip_cocktail = true
+      if (r.head_table && !g.head_table) patch.head_table = true
       if (dupAction[i] === 'link-move' && r.table_id && r.table_id !== g.table_id) Object.assign(patch, occ.place(g.id, r.table_id, r.seat))
       if (Object.keys(patch).length > 1) patches.push(patch)
     })

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useData, displayName, affLabel, companyLine, isVip } from '../lib/store.jsx'
 import VipStar from '../components/Vip.jsx'
-import OwnerTag from '../components/Owner.jsx'
+import OwnerTag, { HeadTag } from '../components/Owner.jsx'
 import { downloadSeatingCsv } from '../lib/csv.js'
 import { downloadSeatingExcel } from '../lib/excel.js'
 
@@ -74,6 +74,7 @@ export default function ListPage({ onEditGuest }) {
                       <VipStar g={g} />
                       {g.chinese_name && <span className="cn">{g.chinese_name}</span>}
                       <OwnerTag owner={g.list_owner} />
+                      <HeadTag g={g} />
                     </span>
                     <span className="aff">{companyLine(g)}</span>
                   </li>

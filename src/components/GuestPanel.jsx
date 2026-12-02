@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
-import { useData, displayName, affKey, affLabel, isVip, noDinner } from '../lib/store.jsx'
+import { useData, displayName, affKey, affLabel, isVip, noDinner, isHeadTable } from '../lib/store.jsx'
 import VipStar from './Vip.jsx'
-import OwnerTag from './Owner.jsx'
+import OwnerTag, { HeadTag } from './Owner.jsx'
 import { startDrag, clearDrag } from '../lib/drag.js'
 
 export default function GuestPanel({ onAddGuest, onEditGuest, onAssign }) {
@@ -10,6 +10,7 @@ export default function GuestPanel({ onAddGuest, onEditGuest, onAssign }) {
   const [filter, setFilter] = useState('all') // all | unseated | seated | nodinner
   const [category, setCategory] = useState('')
   const [vipOnly, setVipOnly] = useState(false)
+  const [headOnly, setHeadOnly] = useState(false)
   const [owner, setOwner] = useState('')
   const [selected, setSelected] = useState(() => new Set())
   const [collapsed, setCollapsed] = useState(() => new Set())
@@ -31,6 +32,7 @@ export default function GuestPanel({ onAddGuest, onEditGuest, onAssign }) {
       if (filter === 'seated' && !g.table_id) continue
       if (category && g.category !== category) continue
       if (vipOnly && !isVip(g)) continue
+      if (headOnly && !isHeadTable(g)) continue
       if (owner === '__none' ? !!g.list_owner : owner && (g.list_owner || '') !== owner) continue
       if (needle) {
         const hay = [g.first_name, g.last_name, g.chinese_name, g.affiliation, g.original_company, g.list_owner, g.email, g.table_id].join(' ').toLowerCase()
@@ -46,7 +48,7 @@ export default function GuestPanel({ onAddGuest, onEditGuest, onAssign }) {
     const hasUnseated = (grp) => (grp.items.some((g) => !g.table_id && !noDinner(g)) ? 0 : 1)
     arr.sort((a, b) => hasUnseated(a) - hasUnseated(b) || a.label.localeCompare(b.label))
     return arr
-  }, [guests, q, filter, category, vipOnly, owner])
+  }, [guests, q, filter, category, vipOnly, headOnly, owner])
 
   const toggle = (id) => setSelected((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n })
   const toggleGroup = (grp) => setSelected((s) => {
@@ -98,7 +100,8 @@ export default function GuestPanel({ onAddGuest, onEditGuest, onAssign }) {
           </select>
         </div>
         <div className="row-between">
-          <label className="check vip-check"><input type="checkbox" checked={vipOnly} onChange={(e) => setVipOnly(e.target.checked)} /> <span className="vip">★</span> VIPs only</label>
+          <label className="check vip-check"><input type="checkbox" checked={vipOnly} onChange={(e) => setVipOnly(e.target.checked)} /> <span className="vip">★</span> VIPs</label>
+          <label className="check" title="Guests tagged for the head (long) tables"><input type="checkbox" checked={headOnly} onChange={(e) => setHeadOnly(e.target.checked)} /> Head table</label>
           <button className="link" onClick={() => setCollapsed(allCollapsed ? new Set() : new Set(groups.map((g) => g.key)))}>
             {allCollapsed ? 'Expand all' : 'Collapse all'}
           </button>
@@ -140,6 +143,7 @@ export default function GuestPanel({ onAddGuest, onEditGuest, onAssign }) {
                     {g.chinese_name && <span className="cn">{g.chinese_name}</span>}
                     {g.original_company && <span className="orig" title="Original company">{g.original_company}</span>}
                     <OwnerTag owner={g.list_owner} />
+                    <HeadTag g={g} />
                     {g.pending && <span className="pill pill-pending" title="Pending confirmation">pending</span>}
                   </button>
                   {g.table_id ? <span className="chip">{g.table_id}</span>
@@ -171,13 +175,21 @@ export default function GuestPanel({ onAddGuest, onEditGuest, onAssign }) {
             <button className="btn btn-sm" onClick={() => doAssign(null)}>Unseat</button>
           </div>
           <div className="selbar-actions">
-            <select className="input input-sm" value={tagAs} onChange={(e) => setTagAs(e.target.value)} title="Set whose guest list these people are on">
-              <option value="">Tag as guest list…</option>
-              {[...new Set(['Jie', 'Ray', ...owners])].map((o) => <option key={o} value={o}>{o}'s list</option>)}
-              <option value="__clear">Remove tag</option>
+            <select className="input input-sm" value={tagAs} onChange={(e) => setTagAs(e.target.value)} title="Tag the selected guests">
+              <option value="">Tag…</option>
+              <optgroup label="Guest list">
+                {[...new Set(['Jie', 'Ray', ...owners])].map((o) => <option key={o} value={o}>{o}'s list</option>)}
+                <option value="__clear">Remove list tag</option>
+              </optgroup>
+              <optgroup label="Head table">
+                <option value="__head">Head table</option>
+                <option value="__nohead">Remove head-table tag</option>
+              </optgroup>
             </select>
             <button className="btn btn-sm" disabled={!tagAs} onClick={async () => {
-              await updateMany([...selected].map((id) => ({ id, list_owner: tagAs === '__clear' ? null : tagAs })))
+              const patch = tagAs === '__head' ? { head_table: true } : tagAs === '__nohead' ? { head_table: false }
+                : { list_owner: tagAs === '__clear' ? null : tagAs }
+              await updateMany([...selected].map((id) => ({ id, ...patch })))
               setTagAs(''); setSelected(new Set())
             }}>Apply tag</button>
           </div>
