@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useClickOutside } from '../lib/useDismiss.js'
+import { tableTitle } from '../lib/layout.js'
 import { useData, displayName, affLabel, companyLine, isVip } from '../lib/store.jsx'
 import VipStar from './Vip.jsx'
 import OwnerTag, { HeadTag } from './Owner.jsx'
@@ -44,8 +45,8 @@ export default function TableDrawer({ tableId, onClose, onEditGuest, onDropIds, 
       onDrop={(e) => { e.preventDefault(); setOver(false); const d = getDragIds(); clearDrag(); if (d) onDropIds(tableId, d) }}>
       <div className="drawer-head">
         <div>
-          <div className="eyebrow">{table.kind === 'long' ? 'Long table' : table.is_premium ? 'Premium table' : 'Round table'}</div>
-          <h3>{table.kind === 'long' ? table.label : `Table ${table.id}`}</h3>
+          <div className="eyebrow">{table.kind === 'long' ? 'Head table' : table.is_premium ? 'Premium table' : 'Round table'}</div>
+          <h3>{tableTitle(table)}</h3>
           <div className={`meta ${left < 0 ? 'bad' : ''}`}>
             {list.length} / {table.capacity} seated · {left >= 0 ? `${left} open` : `${-left} over capacity`}
             {vips > 0 && <> · <span className="vip">★</span> {vips} VIP{vips > 1 ? 's' : ''}</>}

@@ -8,7 +8,7 @@ const yn = (v) => (v ? 'Y' : '')
 export const CSV_COLUMNS = [
   ['Table', (g) => g.table_id || ''],
   ['Seat', (g) => g.seat || ''],
-  ['Table Type', (g, t) => (!t ? '' : t.kind === 'long' ? 'Long' : t.is_premium ? 'Premium' : 'Round')],
+  ['Table Type', (g, t) => (!t ? '' : t.kind === 'long' ? 'Head' : t.is_premium ? 'Premium' : 'Round')],
   ['Status', (g, t) => (t ? 'Seated' : g.attending_dinner === false ? 'Not at dinner' : 'Unseated')],
   ['First Name', (g) => g.first_name],
   ['Last Name', (g) => g.last_name],

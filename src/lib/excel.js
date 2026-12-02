@@ -28,7 +28,7 @@ const fullName = (g) => [g.first_name, g.last_name].filter(Boolean).join(' ')
 
 function tableType(t) {
   if (!t) return ''
-  if (t.kind === 'long') return 'Long'
+  if (t.kind === 'long') return 'Head'
   return t.is_premium ? 'Premium' : 'Round'
 }
 

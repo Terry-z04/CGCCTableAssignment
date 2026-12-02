@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { tableTitle } from '../lib/layout.js'
 import { useData, displayName, affLabel, companyLine, isVip } from '../lib/store.jsx'
 import VipStar from '../components/Vip.jsx'
 import OwnerTag, { HeadTag } from '../components/Owner.jsx'
@@ -25,7 +26,7 @@ export default function ListPage({ onEditGuest }) {
       if (kind === 'long' && t.kind !== 'long') continue
       const list = stats.byTable.get(t.id) || []
       if (!showEmpty && list.length === 0) continue
-      out.push({ id: t.id, title: t.kind === 'long' ? t.label : `Table ${t.id}`, table: t, capacity: t.capacity, list })
+      out.push({ id: t.id, title: tableTitle(t), table: t, capacity: t.capacity, list })
     }
     if (offDinner.length && kind === 'all') out.push({ id: '__nodinner', title: 'Not attending dinner', capacity: null, nodinner: true, list: offDinner.sort((a, b) => affLabel(a.affiliation).localeCompare(affLabel(b.affiliation))) })
     return out
@@ -40,7 +41,7 @@ export default function ListPage({ onEditGuest }) {
       <div className="list-toolbar no-print">
         <input className="input" placeholder="Find a guest or company…" value={q} onChange={(e) => setQ(e.target.value)} />
         <div className="seg">
-          {[['all', 'All'], ['premium', 'Premium'], ['regular', 'Regular'], ['long', 'Long']].map(([k, l]) => (
+          {[['all', 'All'], ['premium', 'Premium'], ['regular', 'Regular'], ['long', 'Head']].map(([k, l]) => (
             <button key={k} className={kind === k ? 'on' : ''} onClick={() => setKind(k)}>{l}</button>
           ))}
         </div>

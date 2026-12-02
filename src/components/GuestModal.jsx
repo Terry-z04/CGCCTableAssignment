@@ -147,7 +147,7 @@ export default function GuestModal({ guest, onClose, onOpenGuest }) {
           <label title="Untick for guests who come to the event but not the gala dinner: they stay on the guest list without a table"><input type="checkbox" checked={f.attending_dinner !== false} onChange={set('attending_dinner')} /> Attending gala dinner</label>
           <label><input type="checkbox" checked={!!f.pending} onChange={set('pending')} /> Pending confirmation</label>
           <label><input type="checkbox" checked={!!f.vip_cocktail} onChange={set('vip_cocktail')} /> <span className="vip">★</span> VIP cocktail (VIP)</label>
-          <label title="From the VIP list that sits at the long tables (L1, L2)"><input type="checkbox" checked={!!f.head_table} onChange={set('head_table')} /> Head table guest</label>
+          <label title="From the VIP list that sits at the head tables (L1, L2)"><input type="checkbox" checked={!!f.head_table} onChange={set('head_table')} /> Head table guest</label>
           <label><input type="checkbox" checked={!!f.members_meeting} onChange={set('members_meeting')} /> Members meeting</label>
         </div>
         <div className="modal-foot">

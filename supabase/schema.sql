@@ -260,6 +260,8 @@ from generate_series(1, 46) as n
 on conflict (id) do nothing;
 
 insert into public.event_tables (id, label, number, kind, capacity, is_premium) values
-  ('L1', 'Long Table 1', null, 'long', 20, false),
-  ('L2', 'Long Table 2', null, 'long', 20, false)
+  ('L1', 'Head Table 1', null, 'long', 20, false),
+  ('L2', 'Head Table 2', null, 'long', 20, false)
 on conflict (id) do nothing;
+-- Dec 2026: the long tables are called head tables
+update public.event_tables set label = replace(label, 'Long Table', 'Head Table') where kind = 'long' and label like 'Long Table%';

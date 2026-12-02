@@ -43,6 +43,9 @@ export const FIXTURES = [
   { label: 'Tech', x: 1119, y: 603, w: 62, h: 26, kind: 'tech' },
 ]
 
+/** Card / drawer title: "Table 16", "Head Table 1" (the long tables L1, L2 are the head tables). */
+export const tableTitle = (t) => (t.kind === 'long' ? (t.label || t.id).replace(/^long\b/i, 'Head') : `Table ${t.id}`)
+
 /** Display order used in lists: P1–P14, long tables, then 15–46. */
 export function tableSortKey(t) {
   if (t.kind === 'long' || /^L/.test(t.id)) return 100 + parseInt(t.id.slice(1), 10)

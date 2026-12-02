@@ -72,7 +72,7 @@ function UploadStep({ onStaged, onClose }) {
         </label>
         <div className="checks import-opts">
           <label><input type="checkbox" checked={vipAll} onChange={(e) => setVipAll(e.target.checked)} /> <span className="vip">★</span> Everyone in this file is a VIP</label>
-          <label><input type="checkbox" checked={seatAt === 'long'} onChange={(e) => setSeatAt(e.target.checked ? 'long' : '')} /> Head table list: tag them “Head table” and seat them at the long tables (L1, L2) in file order</label>
+          <label><input type="checkbox" checked={seatAt === 'long'} onChange={(e) => setSeatAt(e.target.checked ? 'long' : '')} /> Head table list: tag them “Head table” and seat them at the head tables (L1, L2) in file order</label>
         </div>
         {parsed && (parsed.headerFound
           ? <p className="ok">Found <b>{parsed.records.length}</b> guests in “{sheetName}” ({parsed.records.filter((r) => r.table_id).length} with a table).</p>

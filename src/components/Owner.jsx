@@ -17,5 +17,5 @@ export default function OwnerTag({ owner }) {
 
 /** Head-table guest (from the VIP list that sits at the long tables L1 / L2). */
 export function HeadTag({ g }) {
-  return g?.head_table ? <span className="head-tag" title="Head table guest (VIP list, long tables L1 / L2)">Head table</span> : null
+  return g?.head_table ? <span className="head-tag" title="Head table guest (VIP list, head tables L1 / L2)">Head table</span> : null
 }
