@@ -150,8 +150,8 @@ export function DataProvider({ children }) {
   const updateMany = useCallback((patches) => {
     const byId = new Map(patches.map((p) => [p.id, p]))
     setGuests((prev) => prev.map((g) => (byId.has(g.id) ? { ...g, ...byId.get(g.id) } : g)))
-    return backend.updateGuests(patches)
-  }, [])
+    return run(() => backend.updateGuests(patches))
+  }, [run])
   const updateTable = useCallback((id, patch) => run(() => backend.updateTable(id, patch)), [run])
 
   const value = {

@@ -338,3 +338,6 @@ form.modal label { display: flex; flex-direction: column; gap: 4px; font-size: 1
 /* Not attending the gala dinner */
 .pill-nodinner { background: #f2f4f7; color: #667085; border-color: #d0d5dd; white-space: nowrap; }
 .card-nodinner header { background: #f2f4f7; }
+
+.filter-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.filter-row .input-sm { width: 100%; min-width: 0; }

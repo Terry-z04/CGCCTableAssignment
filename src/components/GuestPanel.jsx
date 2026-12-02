@@ -5,7 +5,7 @@ import OwnerTag from './Owner.jsx'
 import { startDrag, clearDrag } from '../lib/drag.js'
 
 export default function GuestPanel({ onAddGuest, onEditGuest, onAssign }) {
-  const { guests, tables, stats } = useData()
+  const { guests, tables, stats, updateMany } = useData()
   const [q, setQ] = useState('')
   const [filter, setFilter] = useState('all') // all | unseated | seated | nodinner
   const [category, setCategory] = useState('')
@@ -14,6 +14,7 @@ export default function GuestPanel({ onAddGuest, onEditGuest, onAssign }) {
   const [selected, setSelected] = useState(() => new Set())
   const [collapsed, setCollapsed] = useState(() => new Set())
   const [target, setTarget] = useState('')
+  const [tagAs, setTagAs] = useState('')
 
   const owners = useMemo(() => [...new Set(guests.map((g) => g.list_owner).filter(Boolean))].sort(), [guests])
   const categories = useMemo(
@@ -30,7 +31,7 @@ export default function GuestPanel({ onAddGuest, onEditGuest, onAssign }) {
       if (filter === 'seated' && !g.table_id) continue
       if (category && g.category !== category) continue
       if (vipOnly && !isVip(g)) continue
-      if (owner && (g.list_owner || '') !== owner) continue
+      if (owner === '__none' ? !!g.list_owner : owner && (g.list_owner || '') !== owner) continue
       if (needle) {
         const hay = [g.first_name, g.last_name, g.chinese_name, g.affiliation, g.original_company, g.list_owner, g.email, g.table_id].join(' ').toLowerCase()
         if (!hay.includes(needle)) continue
@@ -85,18 +86,19 @@ export default function GuestPanel({ onAddGuest, onEditGuest, onAssign }) {
             <button key={k} className={filter === k ? 'on' : ''} onClick={() => setFilter(k)}>{l}</button>
           ))}
         </div>
-        <div className="row-between">
+        <div className="filter-row">
           <select className="input input-sm" value={category} onChange={(e) => setCategory(e.target.value)}>
             <option value="">All categories</option>
             {categories.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
-          {owners.length > 0 && (
-            <select className="input input-sm" value={owner} onChange={(e) => setOwner(e.target.value)} title="Whose guest list">
-              <option value="">All lists</option>
-              {owners.map((o) => <option key={o} value={o}>{o}'s</option>)}
-            </select>
-          )}
-          <label className="check vip-check"><input type="checkbox" checked={vipOnly} onChange={(e) => setVipOnly(e.target.checked)} /> <span className="vip">★</span> VIPs</label>
+          <select className="input input-sm" value={owner} onChange={(e) => setOwner(e.target.value)} title="Whose guest list">
+            <option value="">All lists</option>
+            {owners.map((o) => <option key={o} value={o}>{o}'s list</option>)}
+            <option value="__none">No list tag</option>
+          </select>
+        </div>
+        <div className="row-between">
+          <label className="check vip-check"><input type="checkbox" checked={vipOnly} onChange={(e) => setVipOnly(e.target.checked)} /> <span className="vip">★</span> VIPs only</label>
           <button className="link" onClick={() => setCollapsed(allCollapsed ? new Set() : new Set(groups.map((g) => g.key)))}>
             {allCollapsed ? 'Expand all' : 'Collapse all'}
           </button>
@@ -167,6 +169,17 @@ export default function GuestPanel({ onAddGuest, onEditGuest, onAssign }) {
             </select>
             <button className="btn btn-primary btn-sm" disabled={!target} onClick={() => doAssign(target)}>Assign</button>
             <button className="btn btn-sm" onClick={() => doAssign(null)}>Unseat</button>
+          </div>
+          <div className="selbar-actions">
+            <select className="input input-sm" value={tagAs} onChange={(e) => setTagAs(e.target.value)} title="Set whose guest list these people are on">
+              <option value="">Tag as guest list…</option>
+              {[...new Set(['Jie', 'Ray', ...owners])].map((o) => <option key={o} value={o}>{o}'s list</option>)}
+              <option value="__clear">Remove tag</option>
+            </select>
+            <button className="btn btn-sm" disabled={!tagAs} onClick={async () => {
+              await updateMany([...selected].map((id) => ({ id, list_owner: tagAs === '__clear' ? null : tagAs })))
+              setTagAs(''); setSelected(new Set())
+            }}>Apply tag</button>
           </div>
         </div>
       )}
