@@ -16,6 +16,13 @@ const ownerCell = (g) => {
   const c = ownerColor(g.list_owner)
   return { ...txt(g.list_owner), fontWeight: 'bold', color: c.fg, backgroundColor: c.bg }
 }
+// Light row tint per guest list so Jie's (red) and Ray's (blue) guests stand out
+const OWNER_TINT = { jie: '#fdf0ee', ray: '#e8f0fd' }
+const ownerTint = (g) => OWNER_TINT[(g?.list_owner || '').trim().toLowerCase()]
+const tint = (cells, g, from = 0) => {
+  const bg = ownerTint(g)
+  return bg ? cells.map((c, i) => (i >= from && !c.backgroundColor ? { ...c, backgroundColor: bg } : c)) : cells
+}
 const head = (labels) => labels.map((l) => ({ value: l, ...HEADER }))
 const fullName = (g) => [g.first_name, g.last_name].filter(Boolean).join(' ')
 
@@ -65,7 +72,7 @@ export function buildSeatingSheets(guests, tables) {
       { ...txt(status), ...STATUS_STYLE[status] },
       ownerCell(g),
       txt(tableType(t)),
-      ...(g ? guestCells(g) : EMPTY_GUEST),
+      ...(g ? tint(guestCells(g), g) : EMPTY_GUEST),
     ]
     return cells.map((c, i) => ({ ...(rowFill && i > 0 && !c.backgroundColor ? { backgroundColor: rowFill } : {}), ...c, ...border }))
   }
@@ -116,11 +123,11 @@ export function buildSeatingSheets(guests, tables) {
   })
   const azRows = [
     head(['Last Name', 'First Name', 'Chinese Name', 'Affiliation', 'Original Company', 'VIP', 'Head Table', 'Guest List', 'Table', 'Seat']),
-    ...az.map((g) => [
+    ...az.map((g) => tint([
       txt(g.last_name || (!g.first_name ? 'TBD' : '')), txt(g.first_name), txt(g.chinese_name), txt(g.affiliation),
       txt(g.original_company), { ...txt(g.vip_cocktail ? '★' : ''), color: '#b08a00' }, { ...txt(g.head_table ? 'Head table' : ''), fontWeight: 'bold', color: '#1a2340' }, ownerCell(g),
       { ...txt(g.table_id || (g.attending_dinner === false ? 'Not at dinner' : 'Unseated')), fontWeight: 'bold' }, num(g.seat),
-    ]),
+    ], g)),
   ]
 
   // 3. Table Summary
