@@ -2,7 +2,7 @@
 import { tableSortKey } from './layout.js'
 import { ownerColor } from '../components/Owner.jsx'
 
-const HEADER = { fontWeight: 'bold', color: '#ffffff', backgroundColor: '#1a2340' }
+const HEADER = { fontWeight: 'bold', textColor: '#ffffff', backgroundColor: '#1a2340' }
 const PREMIUM_FILL = '#f6edcf'
 const UNSEATED_FILL = '#fde4e1'
 const OPEN_FILL = '#fff4d6'
@@ -14,7 +14,7 @@ const yn = (b) => txt(b ? 'Y' : '')
 const ownerCell = (g) => {
   if (!g?.list_owner) return txt(null)
   const c = ownerColor(g.list_owner)
-  return { ...txt(g.list_owner), fontWeight: 'bold', color: c.fg, backgroundColor: c.bg }
+  return { ...txt(g.list_owner), fontWeight: 'bold', textColor: c.fg, backgroundColor: c.bg }
 }
 // Light row tint per guest list so Jie's (red) and Ray's (blue) guests stand out
 const OWNER_TINT = { jie: '#fdf0ee', ray: '#e8f0fd' }
@@ -54,13 +54,13 @@ export function buildSeatingSheets(guests, tables) {
   const EMPTY_GUEST = Array.from({ length: 14 }, () => txt(null))
   const STATUS_STYLE = {
     Seated: {},
-    'TBD name': { color: '#8a6400' },
-    OPEN: { fontWeight: 'bold', color: '#8a6400', backgroundColor: OPEN_FILL },
-    'No seat #': { fontWeight: 'bold', color: '#b45309' },
-    'Same seat #': { fontWeight: 'bold', color: '#d92d20' },
-    'Over capacity': { fontWeight: 'bold', color: '#d92d20', backgroundColor: OVER_FILL },
-    'Not at dinner': { color: '#667085', backgroundColor: '#f2f4f7' },
-    Unseated: { fontWeight: 'bold', color: '#d92d20', backgroundColor: UNSEATED_FILL },
+    'TBD name': { textColor: '#8a6400' },
+    OPEN: { fontWeight: 'bold', textColor: '#8a6400', backgroundColor: OPEN_FILL },
+    'No seat #': { fontWeight: 'bold', textColor: '#b45309' },
+    'Same seat #': { fontWeight: 'bold', textColor: '#d92d20' },
+    'Over capacity': { fontWeight: 'bold', textColor: '#d92d20', backgroundColor: OVER_FILL },
+    'Not at dinner': { textColor: '#667085', backgroundColor: '#f2f4f7' },
+    Unseated: { fontWeight: 'bold', textColor: '#d92d20', backgroundColor: UNSEATED_FILL },
   }
   const row = (t, tableLabel, seat, status, g, firstOfTable) => {
     const tableFill = !t ? (status === 'Not at dinner' ? '#f2f4f7' : UNSEATED_FILL) : t.is_premium ? PREMIUM_FILL : undefined
@@ -125,7 +125,7 @@ export function buildSeatingSheets(guests, tables) {
     head(['Last Name', 'First Name', 'Chinese Name', 'Affiliation', 'Original Company', 'VIP', 'Head Table', 'Guest List', 'Table', 'Seat']),
     ...az.map((g) => tint([
       txt(g.last_name || (!g.first_name ? 'TBD' : '')), txt(g.first_name), txt(g.chinese_name), txt(g.affiliation),
-      txt(g.original_company), { ...txt(g.vip_cocktail ? '★' : ''), color: '#b08a00' }, { ...txt(g.head_table ? 'Head table' : ''), fontWeight: 'bold', color: '#1a2340' }, ownerCell(g),
+      txt(g.original_company), { ...txt(g.vip_cocktail ? '★' : ''), textColor: '#b08a00' }, { ...txt(g.head_table ? 'Head table' : ''), fontWeight: 'bold', textColor: '#1a2340' }, ownerCell(g),
       { ...txt(g.table_id || (g.attending_dinner === false ? 'Not at dinner' : 'Unseated')), fontWeight: 'bold' }, num(g.seat),
     ], g)),
   ]
@@ -142,7 +142,7 @@ export function buildSeatingSheets(guests, tables) {
       return [
         { ...txt(t.id), fontWeight: 'bold', ...(t.is_premium ? { backgroundColor: PREMIUM_FILL } : {}) },
         txt(tableType(t)), num(t.capacity), num(list.length),
-        { ...num(open), ...(open < 0 ? { color: '#d92d20', fontWeight: 'bold' } : {}) },
+        { ...num(open), ...(open < 0 ? { textColor: '#d92d20', fontWeight: 'bold' } : {}) },
         txt(companies), txt(t.notes),
       ]
     }),
