@@ -1,11 +1,55 @@
-import { useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import FloorPlan from '../components/FloorPlan.jsx'
 import GuestPanel from '../components/GuestPanel.jsx'
 import TableDrawer from '../components/TableDrawer.jsx'
 import { useData } from '../lib/store.jsx'
 import MoveTableDialog from '../components/MoveTableDialog.jsx'
 
+const PANEL_DEFAULT = 340
+const PANEL_MIN = 260
+const panelMax = () => Math.max(PANEL_MIN, Math.min(760, Math.round(window.innerWidth * 0.6)))
+const clampPanel = (w) => Math.min(panelMax(), Math.max(PANEL_MIN, Math.round(w)))
+function savedPanelWidth() {
+  try { const w = Number(localStorage.getItem('cgcc.panelWidth')); return w ? clampPanel(w) : PANEL_DEFAULT } catch { return PANEL_DEFAULT }
+}
+
+/** Drag the guest panel's right edge to resize it (double-click resets; arrow keys also work). */
+function usePanelResize() {
+  const [width, setWidth] = useState(savedPanelWidth)
+  const [dragging, setDragging] = useState(false)
+  const start = useRef(null)
+  const save = (w) => { try { localStorage.setItem('cgcc.panelWidth', String(w)) } catch { /* private mode */ } }
+  const onPointerDown = useCallback((e) => {
+    if (e.button !== 0) return
+    e.preventDefault()
+    e.currentTarget.setPointerCapture(e.pointerId)
+    start.current = { x: e.clientX, w: width }
+    setDragging(true)
+  }, [width])
+  const onPointerMove = useCallback((e) => {
+    if (!start.current) return
+    setWidth(clampPanel(start.current.w + e.clientX - start.current.x))
+  }, [])
+  const onPointerUp = useCallback(() => {
+    if (!start.current) return
+    start.current = null
+    setDragging(false)
+    setWidth((w) => { save(w); return w })
+  }, [])
+  const reset = () => { setWidth(PANEL_DEFAULT); save(PANEL_DEFAULT) }
+  const onKeyDown = (e) => {
+    const step = e.shiftKey ? 60 : 20
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      e.preventDefault()
+      setWidth((w) => { const n = clampPanel(w + (e.key === 'ArrowRight' ? step : -step)); save(n); return n })
+    }
+  }
+  const handle = { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp, onDoubleClick: reset, onKeyDown }
+  return { width, dragging, handle }
+}
+
 export default function PlanPage({ onAddGuest, onEditGuest }) {
+  const panel = usePanelResize()
   const { tables, stats, guests, assign, assignMany, updateMany, tableById } = useData()
   const [openTable, setOpenTable] = useState(null)
   const [tableMove, setTableMove] = useState(null) // { from, to }
@@ -62,8 +106,10 @@ export default function PlanPage({ onAddGuest, onEditGuest }) {
   const fullTables = tables.filter((t) => (stats.byTable.get(t.id)?.length || 0) >= t.capacity).length
 
   return (
-    <div className="plan-layout">
+    <div className={`plan-layout ${panel.dragging ? 'resizing' : ''}`} style={{ '--panel-w': `${panel.width}px` }}>
       <GuestPanel onAddGuest={onAddGuest} onEditGuest={onEditGuest} onAssign={assignWithCheck} />
+      <div className="panel-resizer" role="separator" aria-orientation="vertical" aria-label="Resize guest panel"
+        aria-valuenow={panel.width} tabIndex={0} title="Drag to resize · double-click to reset" {...panel.handle} />
       <section className="plan-main">
         <div className="plan-toolbar">
           <div className="kpis">

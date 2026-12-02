@@ -26,7 +26,7 @@ create table if not exists public.guests (
   first_name       text,
   last_name        text,
   chinese_name     text,
-  affiliation      text not null default '',
+  affiliation      text not null default 'TBD',
   job_title        text,
   email            text,
   phone            text,
@@ -51,6 +51,9 @@ update public.guests
  where affiliation ~ '\s[-–—]\s';
 -- Added Dec 2026: guests who come to the event but not the gala dinner (kept on the list, never seated)
 alter table public.guests add column if not exists attending_dinner boolean not null default true;
+-- Added Dec 2026: guests without a company yet are stored as 'TBD' (grouped together in the app)
+alter table public.guests alter column affiliation set default 'TBD';
+update public.guests set affiliation = 'TBD' where trim(coalesce(affiliation, '')) = '';
 -- Added Dec 2026: guests from the VIP list who belong at the head (long) tables, shown as a 'Head table' tag
 alter table public.guests add column if not exists head_table boolean not null default false;
 -- Added Dec 2026: whose guest list a guest came from (e.g. Jie / Ray), shown as a coloured tag
@@ -217,7 +220,7 @@ begin
   insert into public.guests (id, first_name, last_name, chinese_name, affiliation, original_company, list_owner, attending_dinner, head_table, job_title, email, phone,
                              category, pending, vip_cocktail, members_meeting, table_id, seat, source, source_ref,
                              notes, created_at, updated_at)
-  select s.id, s.first_name, s.last_name, s.chinese_name, coalesce(s.affiliation, ''), s.original_company, s.list_owner, coalesce(s.attending_dinner, true), coalesce(s.head_table, false), s.job_title, s.email, s.phone,
+  select s.id, s.first_name, s.last_name, s.chinese_name, coalesce(nullif(trim(s.affiliation), ''), 'TBD'), s.original_company, s.list_owner, coalesce(s.attending_dinner, true), coalesce(s.head_table, false), s.job_title, s.email, s.phone,
          s.category, coalesce(s.pending, false), coalesce(s.vip_cocktail, false), coalesce(s.members_meeting, false),
          case when exists (select 1 from public.event_tables t where t.id = s.table_id) then s.table_id end,
          s.seat, s.source, s.source_ref, s.notes, coalesce(s.created_at, now()), now()

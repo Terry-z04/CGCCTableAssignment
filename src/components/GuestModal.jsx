@@ -43,7 +43,7 @@ export default function GuestModal({ guest, onClose, onOpenGuest }) {
 
   const buildRec = () => ({
     first_name: f.first_name.trim(), last_name: f.last_name.trim(), chinese_name: (f.chinese_name || '').trim(),
-    affiliation: f.affiliation.trim(), original_company: (f.original_company || '').trim(), list_owner: (f.list_owner || '').trim(), job_title: (f.job_title || '').trim(), email: (f.email || '').trim().toLowerCase(), phone: (f.phone || '').trim(),
+    affiliation: f.affiliation.trim() || 'TBD', original_company: (f.original_company || '').trim(), list_owner: (f.list_owner || '').trim(), job_title: (f.job_title || '').trim(), email: (f.email || '').trim().toLowerCase(), phone: (f.phone || '').trim(),
     category: (f.category || '').trim(), pending: f.pending, vip_cocktail: f.vip_cocktail, members_meeting: f.members_meeting,
     attending_dinner: f.attending_dinner !== false,
     head_table: !!f.head_table,
@@ -81,7 +81,7 @@ export default function GuestModal({ guest, onClose, onOpenGuest }) {
           <label>Last name<input className="input" value={f.last_name} onChange={set('last_name')} /></label>
           <label>Chinese name<input className="input" value={f.chinese_name || ''} onChange={set('chinese_name')} /></label>
           <label>Affiliation / company
-            <input className="input" list="aff-list" value={f.affiliation} onChange={set('affiliation')} required />
+            <input className="input" list="aff-list" value={f.affiliation} onChange={set('affiliation')} placeholder="TBD (leave blank if not known yet)" />
             <datalist id="aff-list">{affiliations.map((a) => <option key={a} value={a} />)}</datalist>
           </label>
           <label>Original company <span className="hint-inline">if different from the affiliation they sit with</span>

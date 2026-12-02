@@ -12,6 +12,7 @@ const AFF_NOISE = new Set(['the', 'inc', 'incorporated', 'llc', 'llp', 'lp', 'lt
 
 /** "Wanda America Investment Holding Co., Ltd." → "wanda investment" ; "BDO 3" → "bdo" */
 export function normAffiliation(s) {
+  if (/^\s*(tbd|tba)\s*$/i.test(s || '')) return '' // "TBD" is not a company
   return normName(s).replace(/\s\d+$/, '').split(' ').filter((w) => w && !AFF_NOISE.has(w)).join(' ')
 }
 

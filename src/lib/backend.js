@@ -77,7 +77,7 @@ const GUEST_COLS = [
 export function pickGuestFields(obj) {
   const out = {}
   for (const k of GUEST_COLS) if (obj[k] !== undefined) out[k] = obj[k] === '' ? null : obj[k]
-  if (out.affiliation === null) out.affiliation = ''
+  if (out.affiliation === null || (out.affiliation !== undefined && !String(out.affiliation).trim())) out.affiliation = 'TBD'
   if (out.attending_dinner === null) delete out.attending_dinner
   if (out.head_table === null) out.head_table = false
   return out

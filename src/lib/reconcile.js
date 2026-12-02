@@ -1,5 +1,5 @@
 // Compare an incoming guest list (import batch) with what is in the app.
-import { affKey } from './names.js'
+import { affKey, isTbdAffiliation } from './names.js'
 import { similarAffiliation, findSimilarGuests } from './similar.js'
 
 export const FIELD_LABELS = {
@@ -79,7 +79,9 @@ export function reconcile(records, guests) {
     const foreign = !!(rec.list_owner && match.list_owner && !same(rec.list_owner, match.list_owner))
     for (const f of TEXT_FIELDS) {
       if (!rec[f]) continue // blank in the file never wipes app data
-      if (!same(rec[f], match[f])) diffs.push({ field: f, app: match[f] ?? '', file: rec[f], defaultChoice: foreign && match[f] ? 'app' : 'file' })
+      if (f === 'affiliation' && isTbdAffiliation(rec[f])) continue // nor does "TBD"
+      const appHas = f === 'affiliation' ? !isTbdAffiliation(match[f]) : !!match[f]
+      if (!same(rec[f], match[f])) diffs.push({ field: f, app: match[f] ?? '', file: rec[f], defaultChoice: foreign && appHas ? 'app' : 'file' })
     }
     if (rec.list_owner && !same(rec.list_owner, match.list_owner)) {
       // Someone already on another person's list stays theirs unless you choose otherwise

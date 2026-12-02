@@ -7,8 +7,8 @@ export const displayName = (g) => {
   return n || 'TBD'
 }
 export const isPlaceholder = (g) => !g.first_name && !g.last_name
-import { affKey, affLabel } from './names.js'
-export { affKey, affLabel }
+import { affKey, affLabel, isTbdAffiliation, TBD_AFFILIATION } from './names.js'
+export { affKey, affLabel, isTbdAffiliation, TBD_AFFILIATION }
 /** "BDO (Taft Law)" when the guest's own company differs from the hosting affiliation. */
 export const companyLine = (g) =>
   g.original_company && g.original_company.trim().toLowerCase() !== (g.affiliation || '').trim().toLowerCase()

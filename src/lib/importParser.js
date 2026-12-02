@@ -205,6 +205,8 @@ export function parseGuestRows(rows) {
       skipped++
       continue
     }
+    // No company given yet: stored as "TBD" so they group together and are easy to find
+    if (!rec.affiliation) rec.affiliation = 'TBD'
     records.push(rec)
   }
   return { records, skipped, headerFound: true }

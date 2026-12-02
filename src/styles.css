@@ -111,8 +111,14 @@ main { flex: 1; min-height: 0; }
 .cn { color: var(--muted); margin-left: 6px; font-size: 12px; }
 
 /* Plan page */
-.plan-layout { display: grid; grid-template-columns: 340px 1fr; height: 100%; min-height: 0; }
-.panel { background: var(--card); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+.plan-layout { display: grid; grid-template-columns: var(--panel-w, 340px) 1fr; height: 100%; min-height: 0; position: relative; }
+.plan-layout.resizing { cursor: col-resize; user-select: none; }
+.plan-layout.resizing .plan-main { pointer-events: none; }
+.panel-resizer { position: absolute; top: 0; bottom: 0; left: calc(var(--panel-w, 340px) - 4px); width: 8px; cursor: col-resize; z-index: 6; touch-action: none; }
+.panel-resizer::after { content: ''; position: absolute; top: 0; bottom: 0; left: 3px; width: 2px; background: transparent; transition: background .15s; }
+.panel-resizer:hover::after, .panel-resizer:focus-visible::after, .plan-layout.resizing .panel-resizer::after { background: var(--navy-2, #2e4a6b); }
+.panel-resizer:focus { outline: none; }
+.panel { background: var(--card); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; min-width: 0; }
 .panel-head { padding: 14px 14px 10px; display: flex; flex-direction: column; gap: 9px; border-bottom: 1px solid var(--line); }
 .panel-title { display: flex; justify-content: space-between; align-items: center; }
 .panel-title h2 { margin: 0; font-size: 16px; }
@@ -290,6 +296,7 @@ form.modal label { display: flex; flex-direction: column; gap: 4px; font-size: 1
 
 @media (max-width: 900px) {
   .plan-layout { grid-template-columns: 1fr; grid-template-rows: 45% 55%; }
+  .panel-resizer { display: none; }
   .drawer { width: auto; left: 12px; }
   .topbar { flex-wrap: wrap; gap: 10px; }
 }
