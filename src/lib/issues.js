@@ -1,6 +1,7 @@
 // Things worth a second look before the gala: possible duplicate guests and seating problems.
 // Pure functions (no React) so the Check page and the Excel export share them.
 import { findSimilarGuests, normName } from './similar.js'
+import { isTbdAffiliation } from './names.js'
 
 const named = (g) => !!(g.first_name || g.last_name)
 export const pairKey = (a, b) => [a.id, b.id].sort().join('~')
@@ -30,7 +31,9 @@ export function findDuplicatePairs(guests, dismissed = new Set()) {
       const key = pairKey(g, m.guest)
       if (seen.has(key) || dismissed.has(key)) continue
       seen.add(key)
-      out.push({ key, a: g, b: m.guest, score: m.score, reasons: m.reasons })
+      const reasons = [...m.reasons]
+      if ([g, m.guest].some((x) => isTbdAffiliation(x.affiliation))) reasons.push('one has no company yet (could be a placeholder)')
+      out.push({ key, a: g, b: m.guest, score: m.score, reasons })
     }
   }
   return out.sort((x, y) => y.score - x.score)

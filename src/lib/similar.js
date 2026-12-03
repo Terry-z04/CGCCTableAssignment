@@ -75,7 +75,14 @@ export function findSimilarGuests(cand, guests, excludeId, { loose = false } = {
         const len = Math.max(full.length, gfull.length)
         const nameClose = first && gf && (first.includes(gf) || gf.includes(first) ||
           ((first.length <= 2 || gf.length <= 2) && first[0] === gf[0]))
+        // "Xin He" / "Xin Adam He": the same first and last name, one with an extra (middle) name
+        const ta = full.split(' ')
+        const tb = gfull.split(' ')
+        const [short, long] = ta.length <= tb.length ? [ta, tb] : [tb, ta]
+        const middle = short.length >= 2 && long.length > short.length && short[0] === long[0] &&
+          short[short.length - 1] === long[long.length - 1]
         if (d <= (len >= 12 ? 2 : 1) && (sameAff || (d === 1 && len >= 10))) hit(70, 'Very similar name')
+        else if (middle) hit(65, 'Same name, one with a middle name')
         else if (last && last === gl && nameClose && sameAff) hit(60, 'Similar name')
         // Loose (used when importing someone else's list): companies are often blank or different
         else if (loose && d === 1 && len >= 8) hit(65, 'Very similar name')
