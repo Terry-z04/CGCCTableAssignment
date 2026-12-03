@@ -353,3 +353,23 @@ form.modal label { display: flex; flex-direction: column; gap: 4px; font-size: 1
 .head-tag { margin-left: 5px; display: inline-block; font-size: 10.5px; font-weight: 700; line-height: 1.5; padding: 0 6px; border-radius: 4px;
   color: var(--navy, #1a2340); background: #eef1f8; border: 1px solid #1a2340; letter-spacing: .2px; white-space: nowrap; }
 .review-warn { margin: 8px 20px 0; flex-shrink: 0; }
+
+/* Check page: possible duplicates and seating problems */
+.nav-badge { display: inline-block; margin-left: 6px; min-width: 18px; padding: 0 5px; border-radius: 999px; background: #d92d20; color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
+.check-page { padding: 18px 24px 40px; overflow: auto; height: 100%; max-width: 1200px; }
+.check-section { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-bottom: 16px; }
+.check-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.check-head h2 { margin: 0; font-size: 16px; }
+.check-section .hint { margin: 4px 0 10px; }
+.check-section .badge-warn { background: #fde4e1; color: #b42318; }
+.check-pair { display: grid; grid-template-columns: minmax(150px, 1fr) 2fr 2fr auto; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+.check-pair.dismissed { opacity: .5; }
+.check-why { display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+.check-item { padding: 8px 0; border-top: 1px solid var(--line); }
+.check-guests { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 6px; margin-top: 4px; }
+.check-guest { display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; column-gap: 8px; text-align: left; background: #f8f9fb; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; cursor: pointer; font: inherit; color: inherit; }
+.check-guest:hover { border-color: var(--navy-2, #2e4a6b); }
+.check-guest-name { font-weight: 600; }
+.check-guest .sub { grid-column: 1; font-size: 12px; color: var(--muted); }
+.check-guest .chip { grid-row: 1 / span 2; grid-column: 2; align-self: center; }
+@media (max-width: 900px) { .check-pair { grid-template-columns: 1fr; } }

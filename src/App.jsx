@@ -4,6 +4,7 @@ import { supabase, isDemo } from './lib/backend.js'
 import { DataProvider, useData } from './lib/store.jsx'
 import PlanPage from './pages/PlanPage.jsx'
 import ListPage from './pages/ListPage.jsx'
+import CheckPage, { useIssueCount } from './pages/CheckPage.jsx'
 import GuestModal from './components/GuestModal.jsx'
 import ImportModal from './components/ImportModal.jsx'
 import AuthWall from './components/AuthWall.jsx'
@@ -14,6 +15,7 @@ import UserMenu from './components/UserMenu.jsx'
 
 function Shell({ session, account }) {
   const { loading, error, batches, reload, guests, tables, missingColumns } = useData()
+  const issueCount = useIssueCount()
   const [exporting, setExporting] = useState(false)
   const exportExcel = async () => {
     setExporting(true)
@@ -39,6 +41,7 @@ function Shell({ session, account }) {
         <nav>
           <NavLink to="/" end>Floor plan</NavLink>
           <NavLink to="/tables">Table list</NavLink>
+          <NavLink to="/check">Check{issueCount > 0 && <span className="nav-badge">{issueCount}</span>}</NavLink>
         </nav>
         <div className="top-actions">
           <button className="btn btn-sm" onClick={exportExcel} disabled={exporting || loading}>{exporting ? 'Preparing…' : 'Download Excel'}</button>
@@ -69,6 +72,7 @@ function Shell({ session, account }) {
           <Routes>
             <Route path="/" element={<PlanPage onAddGuest={() => setGuestModal({})} onEditGuest={setGuestModal} />} />
             <Route path="/tables" element={<ListPage onEditGuest={setGuestModal} />} />
+            <Route path="/check" element={<CheckPage onEditGuest={setGuestModal} />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         )}
