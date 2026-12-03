@@ -19,8 +19,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import readExcelFile from 'read-excel-file/node'
 import Papa from 'papaparse'
-import { parseGuestRows, pickSheet, applyBatchOptions } from '../src/lib/importParser.js'
-import { readMerges, fillMerged } from '../src/lib/xlsxMerges.js'
+import { parseGuestRows, pickSheet, applyBatchOptions, applyTableShapes } from '../src/lib/importParser.js'
+import { readMerges, readShapes, fillMerged } from '../src/lib/xlsxMerges.js'
 
 const args = process.argv.slice(2)
 const file = args.find((a) => !a.startsWith('--') && !args[args.indexOf(a) - 1]?.match(/^--(sheet|out|owner|assign)$/))
@@ -32,7 +32,16 @@ let sheets
 if (/\.csv$/i.test(file)) sheets = [{ sheet: path.basename(file), data: Papa.parse(fs.readFileSync(file, 'utf8')).data }]
 else {
   const buf = fs.readFileSync(file)
-  sheets = fillMerged(await readExcelFile(file), await readMerges(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength)))
+  const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength)
+  sheets = fillMerged(await readExcelFile(file), await readMerges(ab))
+  // Table numbers drawn as circles next to each block of rows (e.g. Ray's list)
+  const shapes = await readShapes(ab)
+  for (const s of sheets) {
+    const res = applyTableShapes(s.data, shapes[s.sheet])
+    s.data = res.data
+    if (res.tables.length) console.error(`${s.sheet}: table circles → ${res.tables.map((t) => `${t.table} (rows ${t.rows[0]}–${t.rows[1]})`).join(', ')}`)
+    if (res.conflicts.length) console.error(`${s.sheet}: more than one circle, left unseated: ${JSON.stringify(res.conflicts)}`)
+  }
 }
 
 const sheet = opt('sheet') ? sheets.find((s) => s.sheet === opt('sheet')) : pickSheet(sheets)

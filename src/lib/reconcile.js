@@ -138,7 +138,8 @@ export function reconcile(records, guests, tables = []) {
     if (!!rec.pending !== !!match.pending) {
       diffs.push({ field: 'pending', app: !!match.pending, file: !!rec.pending, defaultChoice: 'file' })
     }
-    if (rec.table_id && rec.table_id !== match.table_id) {
+    // A sheet table for someone not at the dinner is ignored (they stay on the list without a seat)
+    if (rec.table_id && rec.table_id !== match.table_id && rec.attending_dinner !== false && match.attending_dinner !== false) {
       diffs.push({
         field: 'table_id',
         app: match.table_id || '',

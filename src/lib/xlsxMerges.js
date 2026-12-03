@@ -91,3 +91,46 @@ export function fillMerged(sheets, merges) {
   }
   return sheets
 }
+
+const xmlText = (s) => s.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'")
+
+/**
+ * Text boxes / shapes drawn on each sheet (e.g. a circle with "32" next to a block of rows = table 32).
+ * { sheetName: [{ r1, r2, c1, text }] } with 0-based rows the shape spans. Empty object if anything goes wrong.
+ */
+export async function readShapes(arrayBuffer) {
+  try {
+    const files = await unzip(arrayBuffer, (n) => n === 'xl/workbook.xml' || n === 'xl/_rels/workbook.xml.rels' ||
+      /^xl\/worksheets\/_rels\/[^/]+\.rels$/.test(n) || /^xl\/drawings\/[^/]+\.xml$/.test(n))
+    const dec = new TextDecoder()
+    const text = (n) => (files[n] ? dec.decode(files[n]) : '')
+    const rels = {}
+    for (const tag of text('xl/_rels/workbook.xml.rels').match(/<Relationship\b[^>]*>/g) || []) {
+      const target = attr(tag, 'Target') || ''
+      rels[attr(tag, 'Id')] = target.startsWith('/') ? target.slice(1) : `xl/${target}`
+    }
+    const out = {}
+    for (const tag of text('xl/workbook.xml').match(/<sheet\b[^>]*>/g) || []) {
+      const name = xmlText(attr(tag, 'name') || '')
+      const sheetPath = rels[attr(tag, 'r:id')] || ''
+      const relPath = sheetPath.replace(/worksheets\/([^/]+)$/, 'worksheets/_rels/$1.rels')
+      const drawingTag = (text(relPath).match(/<Relationship\b[^>]*>/g) || []).find((t) => /\/drawing"/.test(t))
+      if (!drawingTag) continue
+      const target = attr(drawingTag, 'Target') || ''
+      const drawingPath = target.startsWith('/') ? target.slice(1) : `xl/${target.replace(/^\.\.\//, '')}`
+      const xml = text(drawingPath)
+      const shapes = []
+      for (const m of xml.matchAll(/<xdr:(twoCellAnchor|oneCellAnchor)\b[^>]*>([\s\S]*?)<\/xdr:\1>/g)) {
+        const body = m[2]
+        const from = body.match(/<xdr:from>\s*<xdr:col>(\d+)<\/xdr:col>[\s\S]*?<xdr:row>(\d+)<\/xdr:row>/)
+        const to = body.match(/<xdr:to>\s*<xdr:col>\d+<\/xdr:col>[\s\S]*?<xdr:row>(\d+)<\/xdr:row>/)
+        const t = [...body.matchAll(/<a:t>([\s\S]*?)<\/a:t>/g)].map((x) => xmlText(x[1])).join('').trim()
+        if (from && t) shapes.push({ c1: +from[1], r1: +from[2], r2: to ? +to[1] : +from[2], text: t })
+      }
+      if (shapes.length) out[name] = shapes
+    }
+    return out
+  } catch {
+    return {}
+  }
+}

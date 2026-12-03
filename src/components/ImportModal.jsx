@@ -29,6 +29,10 @@ function UploadStep({ onStaged, onClose }) {
     const s = sheets?.find((x) => x.sheet === sheetName)
     return s ? parseGuestRows(s.data) : null
   }, [sheets, sheetName])
+  const shapeInfo = useMemo(() => {
+    const s = sheets?.find((x) => x.sheet === sheetName)
+    return s ? { tables: s.shapeTables || [], conflicts: s.shapeConflicts || [] } : null
+  }, [sheets, sheetName])
 
   const onFile = async (e) => {
     const file = e.target.files?.[0]
@@ -75,7 +79,15 @@ function UploadStep({ onStaged, onClose }) {
           <label><input type="checkbox" checked={seatAt === 'long'} onChange={(e) => setSeatAt(e.target.checked ? 'long' : '')} /> Head table list: tag them “Head table” and seat them at the head tables (L1, L2) in file order</label>
         </div>
         {parsed && (parsed.headerFound
-          ? <p className="ok">Found <b>{parsed.records.length}</b> guests in “{sheetName}” ({parsed.records.filter((r) => r.table_id).length} with a table).</p>
+          ? <>
+            <p className="ok">Found <b>{parsed.records.length}</b> guests in “{sheetName}” ({parsed.records.filter((r) => r.table_id).length} with a table).</p>
+            {shapeInfo?.tables.length > 0 && (
+              <p className="hint">Table numbers read from the numbered circles in the sheet: {shapeInfo.tables.map((t) => t.table).join(', ')}.</p>
+            )}
+            {shapeInfo?.conflicts.length > 0 && (
+              <p className="bad">Rows {shapeInfo.conflicts.map((c) => `${c.rows[0]}–${c.rows[1]} (${c.labels.join(' / ')})`).join(', ')} have more than one table circle and were left unseated.</p>
+            )}
+          </>
           : <p className="bad">This sheet has no “First Name” / “Company Name” header row.</p>)}
         {err && <p className="bad">{err}</p>}
       </div>

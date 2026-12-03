@@ -212,6 +212,46 @@ export function parseGuestRows(rows) {
   return { records, skipped, headerFound: true }
 }
 
+/**
+ * Some lists (e.g. Ray's) mark tables with a numbered circle drawn next to each block of rows instead of a
+ * Table column. Blocks are separated by an empty row; a row with only its seat counter is an open seat.
+ * Adds a "Table" column ("32-1", "32-2"…) to the sheet's rows so the normal parser seats everyone.
+ * Leaves the sheet alone when it already has a Table column or a block's circles disagree.
+ * Returns { data, tables: [{ table, rows: [first,last] (1-based), count }], conflicts: [...] }.
+ */
+export function applyTableShapes(data, shapes = []) {
+  const header = findHeader(data)
+  const tableShapes = shapes.filter((s) => /^(p|l)?\s*\d{1,2}$/i.test(s.text.trim()))
+  if (!header || header.map.table !== undefined || !tableShapes.length) return { data, tables: [], conflicts: [] }
+  const { index, map } = header
+  // A separator has no seat counter, name, company or email (it may repeat a sub-header such as "VIP Cocktail")
+  const cols = new Set([0, 1, 2, ...['affiliation', 'first_name', 'last_name', 'full_name', 'chinese_name', 'email'].map((k) => map[k]).filter((c) => c !== undefined)])
+  const isSeparator = (r) => [...cols].every((c) => r?.[c] === null || r?.[c] === undefined || String(r[c]).trim() === '')
+  const blocks = []
+  let cur = null
+  for (let i = index + 1; i < data.length; i++) {
+    if (isSeparator(data[i])) { cur = null; continue }
+    if (!cur) { cur = { start: i, end: i, rows: [] }; blocks.push(cur) }
+    cur.rows.push(i)
+    cur.end = i
+  }
+  const tables = []
+  const conflicts = []
+  const out = data.map((r) => (r ? [...r] : []))
+  const col = Math.max(...out.slice(0, index + 1).map((r) => r.length), ...Object.values(map).map((c) => c + 1))
+  out[index][col] = 'Table'
+  for (const b of blocks) {
+    const labels = [...new Set(tableShapes
+      .filter((s) => { const mid = (s.r1 + s.r2) / 2; return mid >= b.start - 1 && mid <= b.end + 1 })
+      .map((s) => s.text.trim().toUpperCase().replace(/\s+/g, '')))]
+    if (labels.length !== 1) { if (labels.length > 1) conflicts.push({ rows: [b.start + 1, b.end + 1], labels }); continue }
+    const t = labels[0]
+    b.rows.forEach((i, k) => { out[i][col] = `${t}-${k + 1}` })
+    tables.push({ table: t, rows: [b.start + 1, b.end + 1], count: b.rows.length })
+  }
+  return { data: out, tables, conflicts }
+}
+
 /** Pick the most likely guest-list sheet from a workbook ([{sheet, data}]). */
 export function pickSheet(sheets) {
   const preferred = sheets.find((s) => /general attendance/i.test(s.sheet) && !/copy/i.test(s.sheet))
