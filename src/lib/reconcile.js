@@ -171,6 +171,8 @@ export function reconcile(records, guests, tables = []) {
   const missing = guests
     .filter((g) => !used.has(g.id) && g.source === 'import')
     .filter((g) => !fileOwner || (g.list_owner || '').toLowerCase() === fileOwner)
+    // Head-table guests come from a separate VIP list: only a head-table file can say they're missing
+    .filter((g) => !g.head_table || records.some((r) => r.head_table))
     .map((g) => {
       const by = g.table_id && g.seat ? claimed.get(`${g.table_id}-${g.seat}`) : null
       // An unnamed TBD seat the file no longer lists: at a table the file covers, a company the file lists,
