@@ -41,7 +41,7 @@ function index(guests, keyFn) {
  *  changed: [{ guest, rec, diffs: [{field, app, file, defaultChoice}] }]
  *  missing: app guests (from earlier imports) that are not in this file
  */
-export function reconcile(records, guests) {
+export function reconcile(records, guests, tables = []) {
   const used = new Set()
   const byName = index(guests, nameKey)
   const byEmail = index(guests, (g) => emailKey(g.email))
@@ -56,23 +56,63 @@ export function reconcile(records, guests) {
   const changed = []
   let unchanged = 0
 
+  // Unnamed "TBD" placeholder seats in the app for the same company (and the same guest list)
+  const ownerOk = (rec, g) => !rec.list_owner || !g.list_owner || same(rec.list_owner, g.list_owner)
+  const placeholders = (rec) => {
+    const c = guests.filter((g) => !used.has(g.id) && !nameKey(g) && affKey(g.affiliation) === affKey(rec.affiliation) && ownerOk(rec, g))
+    // same table first, then seated ones, so open seats aren't moved around
+    return c.sort((a, b) => (b.table_id === rec.table_id) - (a.table_id === rec.table_id) || !!b.table_id - !!a.table_id)
+  }
+
+  // Match in passes so that exact names win over placeholder fills, and placeholders listed
+  // in the file keep their seats before a newly named guest takes one.
+  const seatHolder = new Map()
+  for (const rec of records) if (rec.table_id && rec.seat) seatHolder.set(`${rec.table_id}-${rec.seat}`, rec)
+  // The sheet now fills the guest's current table (or gives away their exact seat) without them
+  const capOf = new Map(tables.map((t) => [t.id, t.capacity]))
+  const fileCount = new Map()
+  for (const rec of records) if (rec.table_id) fileCount.set(rec.table_id, (fileCount.get(rec.table_id) || 0) + 1)
+  const seatGivenAway = (g, rec) => {
+    if (!g.table_id) return false
+    const other = g.seat ? seatHolder.get(`${g.table_id}-${g.seat}`) : null
+    if (other && other !== rec) return true
+    const cap = capOf.get(g.table_id) ?? (/^L/.test(g.table_id) ? 22 : 12)
+    return (fileCount.get(g.table_id) || 0) >= cap
+  }
+  const matchOf = new Map()
+  const claim = (rec, g) => { if (g) { matchOf.set(rec, g); used.add(g.id) } }
+  // 1) same name
   for (const rec of records) {
     const nk = nameKey(rec)
-    const slot = !!rec.source_ref
-    let match = null
-    if (nk) {
-      let c = free(byName.get(nk))
-      if (c.length > 1) c = c.filter((g) => affKey(g.affiliation) === affKey(rec.affiliation)).concat(c)
-      match = c[0] || null
-      // A named row may fill a "TBD" placeholder seat (same email, or same sheet slot + company)
-      if (!match && emailKey(rec.email)) match = free(byEmail.get(emailKey(rec.email))).find((g) => !nameKey(g)) || null
-      if (!match && slot) match = free(slotMatches(rec)).find((g) => !nameKey(g)) || null
-    } else if (slot) {
-      match = free(slotMatches(rec))[0] || null
-    }
+    if (!nk) continue
+    let c = free(byName.get(nk))
+    if (c.length > 1) c = c.filter((g) => affKey(g.affiliation) === affKey(rec.affiliation)).concat(c)
+    claim(rec, c[0])
+  }
+  // 2) a named row fills a TBD seat with the same email, or the same sheet slot + company
+  for (const rec of records) {
+    if (!nameKey(rec) || matchOf.has(rec)) continue
+    let g = emailKey(rec.email) ? free(byEmail.get(emailKey(rec.email))).find((x) => !nameKey(x)) : null
+    if (!g && rec.source_ref) g = free(slotMatches(rec)).find((x) => !nameKey(x))
+    claim(rec, g)
+  }
+  // 3) unnamed rows: the same sheet slot, otherwise one of the company's existing TBD seats
+  for (const rec of records) {
+    if (nameKey(rec) || matchOf.has(rec)) continue
+    let g = rec.source_ref ? free(slotMatches(rec))[0] : null
+    if (!g) g = placeholders(rec)[0]
+    claim(rec, g)
+  }
+  // 4) a newly named guest takes one of the company's remaining TBD seats (the TBD got a name)
+  for (const rec of records) {
+    if (!nameKey(rec) || matchOf.has(rec)) continue
+    const g = placeholders(rec).find((x) => !rec.table_id || !x.table_id || x.table_id === rec.table_id)
+    claim(rec, g)
+  }
 
+  for (const rec of records) {
+    const match = matchOf.get(rec) || null
     if (!match) { added.push(rec); continue }
-    used.add(match.id)
 
     const diffs = []
     // Someone already on another person's list: keep what's in the app unless the app field is empty
@@ -104,8 +144,9 @@ export function reconcile(records, guests) {
         app: match.table_id || '',
         file: rec.table_id,
         fileSeat: rec.seat,
-        // Seats already set in the app win by default; unseated guests take the sheet's table
-        defaultChoice: match.table_id ? 'app' : 'file',
+        // Seats already set in the app win by default (unseated guests take the sheet's table),
+        // unless the sheet now gives this guest's current seat to someone else
+        defaultChoice: !match.table_id || seatGivenAway(match, rec) ? 'file' : 'app',
       })
     }
     if (diffs.length) changed.push({ guest: match, rec, diffs })
@@ -123,6 +164,7 @@ export function reconcile(records, guests) {
   const claimed = new Map()
   for (const rec of records) if (rec.table_id && rec.seat) claimed.set(`${rec.table_id}-${rec.seat}`, rec)
   const fileTables = new Set(records.map((r) => r.table_id).filter(Boolean))
+  const fileCompanies = new Set(records.map((r) => affKey(r.affiliation)))
   const owners = new Set(records.map((r) => (r.list_owner || '').toLowerCase()))
   const fileOwner = owners.size === 1 ? [...owners][0] : ''
   const missing = guests
@@ -130,13 +172,16 @@ export function reconcile(records, guests) {
     .filter((g) => !fileOwner || (g.list_owner || '').toLowerCase() === fileOwner)
     .map((g) => {
       const by = g.table_id && g.seat ? claimed.get(`${g.table_id}-${g.seat}`) : null
-      const tbd = !nameKey(g) && fileTables.has(g.table_id)
+      // An unnamed TBD seat the file no longer lists: at a table the file covers, a company the file lists,
+      // or anywhere on this person's list when the file is their whole list (e.g. Ray's)
+      const tbd = !nameKey(g) && (fileTables.has(g.table_id) || !!fileOwner || (!g.table_id && fileCompanies.has(affKey(g.affiliation))))
       return { ...g, replacedBy: by || null, suggestRemove: !!by || tbd, reason: by ? 'seat taken in file' : tbd ? 'TBD seat no longer in file' : '' }
     })
 
   // New rows that look like someone already in the app (or earlier in this same file)
   const pool = guests.filter((g) => !used.has(g.id))
-  const seen = []
+  // Rows of this file that matched someone are candidates too (a sheet may list the same person twice)
+  const seen = records.filter((r) => matchOf.has(r) && nameKey(r)).map((r, i) => ({ ...r, id: `__fileM${i}` }))
   const addedOut = added.map((rec, i) => {
     let dupe = null
     if (nameKey(rec) || emailKey(rec.email)) {

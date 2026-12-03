@@ -2,7 +2,7 @@
 
 Seating tool for the **CGCC Chicago Annual Gala** (Crystal Ballroom, Dec 8 2026).
 
-- **Floor plan** (landscape, stage at the top) with every table and live "seats left": **P1–P14** premium rounds, **15–46** rounds (12 seats), **L1/L2** long tables (20 seats).
+- **Floor plan** (landscape, stage at the top) with every table and live "seats left": **P1–P14** premium rounds, **15–46** rounds (12 seats), **L1/L2** head tables (22 seats each).
 - **Guest panel** grouped by affiliation: drag a person, a whole company, or several ticked people onto a table. Click a table to see who sits there, remove people, change its seat count or add a note.
 - **Move whole tables**: drag a table on the floor plan onto another table (or use *Drag whole table* in its panel). An empty target takes everyone with the same seat numbers; an occupied one asks whether to **swap** the two tables or **merge** into the open seats. In a table's panel you can also tick guests (or *Select all*) and drag them, or use *Move to table…*.
 - **VIPs** (anyone with *VIP cocktail* = Y) get a gold ★ next to their name everywhere; the guest list has a *VIPs* filter and each table shows its VIP count.

@@ -64,7 +64,7 @@ function RoundTable({ t, table, guests, onOpen, onDropIds, selected, dragFrom, d
 }
 
 function LongTable({ t, table, guests, onOpen, onDropIds, selected, dragFrom, dropTarget, onTablePointerDown }) {
-  const cap = table?.capacity ?? 20
+  const cap = table?.capacity ?? 22
   const count = guests.length
   const st = status(count, cap)
   const { over, handlers } = useDrop(t.id, onDropIds)

@@ -41,7 +41,7 @@ const { records: parsed, skipped } = parseGuestRows(sheet.data)
 const owner = opt('owner')
 const assignTo = (opt('assign') || '').split(',').map((t) => t.trim().toUpperCase()).filter(Boolean)
 const { records, seated, leftOver } = applyBatchOptions(parsed, {
-  owner, vip: args.includes('--vip'), headTable: args.includes('--head'), assign: assignTo.map((id) => ({ id, capacity: /^L\d$/.test(id) ? 20 : 12 })),
+  owner, vip: args.includes('--vip'), headTable: args.includes('--head'), assign: assignTo.map((id) => ({ id, capacity: /^L\d$/.test(id) ? 22 : 12 })),
 })
 
 const q = (v) => (v === null || v === undefined || v === '' ? 'null' : `'${String(v).replace(/'/g, "''")}'`)

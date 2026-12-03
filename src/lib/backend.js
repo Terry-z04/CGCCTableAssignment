@@ -190,8 +190,8 @@ function defaultTables() {
     const id = n <= 14 ? `P${n}` : String(n)
     t.push({ id, label: id, number: n, kind: 'round', capacity: 12, is_premium: n <= 14, notes: null })
   }
-  t.push({ id: 'L1', label: 'Head Table 1', number: null, kind: 'long', capacity: 20, is_premium: false, notes: null })
-  t.push({ id: 'L2', label: 'Head Table 2', number: null, kind: 'long', capacity: 20, is_premium: false, notes: null })
+  t.push({ id: 'L1', label: 'Head Table 1', number: null, kind: 'long', capacity: 22, is_premium: false, notes: null })
+  t.push({ id: 'L2', label: 'Head Table 2', number: null, kind: 'long', capacity: 22, is_premium: false, notes: null })
   return t
 }
 

@@ -29,7 +29,7 @@ export const ROUND_TABLES = ROUND.map(([n, x, y]) => ({
   y,
 }))
 
-// Long tables: vertical bars between the front sections (10 chairs per side, grouped 3-2-3-2)
+// Long (head) tables: vertical bars between the front sections; chairs come from the table's capacity (22 → 11 per side)
 export const LONG_TABLES = [
   { id: 'L1', x: 849, y: 378, w: 46, h: 250 },
   { id: 'L2', x: 991, y: 378, w: 46, h: 250 },

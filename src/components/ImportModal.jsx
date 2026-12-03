@@ -92,7 +92,7 @@ function UploadStep({ onStaged, onClose }) {
 function ReviewStep({ batch, records, onClose }) {
   const { guests, tables, run } = useData()
   // Frozen when the pop-up opens so live updates don't reshuffle the rows being reviewed
-  const [result] = useState(() => reconcile(records, guests))
+  const [result] = useState(() => reconcile(records, guests, tables))
   // Not at the gala dinner ("Gala Dinner" = No, or "Members Meeting only"): added to the guest list, never seated
   const notDinner = (r) => r.attending_dinner === false || r.dinner === false || /members meeting only/i.test(r.category || '')
   // Possible duplicates: 'link' = same person as the existing guest, 'new' = add anyway, 'skip' = leave out
@@ -180,7 +180,7 @@ function ReviewStep({ batch, records, onClose }) {
         {tab === 'changed' && (
           <>
             <div className="row-between sticky-bar">
-              <span className="muted">For each difference choose what to keep. Seats already set in the app are kept by default.</span>
+              <span className="muted">For each difference choose what to keep. Seats already set in the app are kept by default, unless the sheet now fills that table with other people.</span>
               <span className="btn-group">
                 <button className="btn btn-sm" onClick={() => setAll('app')}>Keep all app</button>
                 <button className="btn btn-sm" onClick={() => setAll('file')}>Use all file</button>
