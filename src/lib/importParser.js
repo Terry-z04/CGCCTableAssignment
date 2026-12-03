@@ -81,7 +81,11 @@ export function parseTableCell(v) {
       const d = new Date(Math.round((v - 25569) * 86400 * 1000))
       return parseTableCell(d)
     }
-    return { table_id: tableIdFromNumber(Math.trunc(v)), seat: null, code: String(Math.trunc(v)) }
+    // "3.01" / "45.12" typed as numbers = table 3 seat 1 / table 45 seat 12 (3.1 is how Excel stores 3.10)
+    const t = Math.trunc(v)
+    const seat = Math.round((v - t) * 100)
+    if (seat > 0) return { table_id: tableIdFromNumber(t), seat, code: `${t}-${seat}` }
+    return { table_id: tableIdFromNumber(t), seat: null, code: String(t) }
   }
   const s = clean(v).toUpperCase()
   // Long tables: "L1", "L1-3", "LONG 1", "LONG TABLE 2-5"

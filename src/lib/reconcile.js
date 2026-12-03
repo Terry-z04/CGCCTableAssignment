@@ -110,6 +110,18 @@ export function reconcile(records, guests, tables = []) {
     claim(rec, g)
   }
 
+  // A re-planned sheet: many of the owner's own seated guests are at different tables in the file than in the app.
+  // Then the sheet's tables are the new plan and become the default for that person's guests.
+  const isForeign = (rec, g) => !!(rec.list_owner && g.list_owner && !same(rec.list_owner, g.list_owner))
+  let ownSeated = 0
+  let ownMoved = 0
+  for (const [rec, g] of matchOf) {
+    if (!rec.table_id || !g.table_id || isForeign(rec, g) || g.attending_dinner === false) continue
+    ownSeated++
+    if (rec.table_id !== g.table_id) ownMoved++
+  }
+  const replan = ownSeated >= 10 && ownMoved / ownSeated >= 0.3
+
   for (const rec of records) {
     const match = matchOf.get(rec) || null
     if (!match) { added.push(rec); continue }
@@ -145,12 +157,14 @@ export function reconcile(records, guests, tables = []) {
         app: match.table_id || '',
         file: rec.table_id,
         fileSeat: rec.seat,
-        // Seats already set in the app win by default (unseated guests take the sheet's table),
-        // unless the sheet now gives this guest's current seat to someone else
-        defaultChoice: !match.table_id || seatGivenAway(match, rec) ? 'file' : 'app',
+        // Head-table guests keep their head-table seat. Otherwise seats already set in the app win by default
+        // (unseated guests take the sheet's table), unless the sheet is a re-plan of this person's own guests
+        // or now gives this guest's current seat / table to other people.
+        defaultChoice: match.head_table && /^L/.test(match.table_id || '') ? 'app'
+          : !match.table_id || (replan && !foreign) || seatGivenAway(match, rec) ? 'file' : 'app',
       })
     }
-    if (diffs.length) changed.push({ guest: match, rec, diffs })
+    if (diffs.length) changed.push({ guest: match, rec, diffs, foreign })
     else unchanged++
   }
 
@@ -198,5 +212,5 @@ export function reconcile(records, guests, tables = []) {
     }
     return dupe ? { ...rec, possibleDupe: dupe } : rec
   })
-  return { added: addedOut, changed, unchanged, missing }
+  return { added: addedOut, changed, unchanged, missing, replan }
 }

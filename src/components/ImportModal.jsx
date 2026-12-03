@@ -125,23 +125,30 @@ function ReviewStep({ batch, records, onClose }) {
 
   const setAll = (val) => setChoices((c) => Object.fromEntries(Object.keys(c).map((k) => [k, val])))
   const setAllTable = (val) => setChoices((c) => Object.fromEntries(Object.entries(c).map(([k, v]) => [k, k.endsWith(':table_id') ? val : v])))
+  // The sheet's tables for the list owner's own guests (people on another person's list keep their seats)
+  const sheetSeats = () => setChoices((c) => Object.fromEntries(Object.entries(c).map(([k, v]) => {
+    if (!k.endsWith(':table_id')) return [k, v]
+    const ch = result.changed[+k.split(':')[0]]
+    return [k, ch.foreign || (ch.guest.head_table && /^L/.test(ch.guest.table_id || '')) ? 'app' : 'file']
+  })))
   const overrideCount = Object.values(choices).filter((v) => v === 'file').length
 
-  const apply = async () => {
-    setBusy(true)
+  /** What Apply would do with the current choices (pure: also used for the over-capacity preview). */
+  const plan = () => {
     const occ = makeOccupancy(guests, tables)
     // free seats of guests being removed first
     for (const id of removeSel) occ.place(id, null)
     const patches = []
+    const seatMoves = [] // [patch, guestId, table, seat] — placed after everyone moving has left their old seat
     result.changed.forEach((ch, i) => {
       const patch = { id: ch.guest.id }
       for (const d of ch.diffs) {
         if (choices[`${i}:${d.field}`] !== 'file') continue
-        if (d.field === 'table_id') Object.assign(patch, occ.place(ch.guest.id, d.file, d.fileSeat))
+        if (d.field === 'table_id') seatMoves.push([patch, ch.guest.id, d.file, d.fileSeat])
         else patch[d.field] = d.file
         if (d.field === 'attending_dinner' && d.file === false) Object.assign(patch, occ.place(ch.guest.id, null))
       }
-      if (Object.keys(patch).length > 1) patches.push(patch)
+      patches.push(patch)
     })
     // "Same person" links update the existing guest: seat from the file, VIP, and only fields that are empty
     result.added.forEach((r, i) => {
@@ -151,15 +158,43 @@ function ReviewStep({ batch, records, onClose }) {
       for (const f of ['chinese_name', 'job_title', 'email', 'phone', 'original_company', 'notes']) if (r[f] && !g[f]) patch[f] = r[f]
       if (r.vip_cocktail && !g.vip_cocktail) patch.vip_cocktail = true
       if (r.head_table && !g.head_table) patch.head_table = true
-      if (dupAction[i] === 'link-move' && r.table_id && r.table_id !== g.table_id) Object.assign(patch, occ.place(g.id, r.table_id, r.seat))
-      if (Object.keys(patch).length > 1) patches.push(patch)
+      if (dupAction[i] === 'link-move' && r.table_id && r.table_id !== g.table_id) seatMoves.push([patch, g.id, r.table_id, r.seat])
+      patches.push(patch)
     })
+    // Two passes so swaps work (P1 → P3 while P3 → P5…): everyone leaves their old seat, then sits down
+    for (const [, id] of seatMoves) occ.place(id, null)
+    for (const [patch, id, table, seat] of seatMoves) Object.assign(patch, occ.place(id, table, seat))
     const inserts = result.added.filter((_, i) => addSel.has(i) && (dupAction[i] || 'new') === 'new').map((r, i) => {
       const dinnerOk = !notDinner(r)
       const place = r.table_id && dinnerOk ? occ.place(`__new${i}`, r.table_id, r.seat) : { table_id: null, seat: null }
       const { row_num, possibleDupe, dinner, ...rest } = r
       return { ...rest, attending_dinner: dinnerOk, ...place, source: 'import' }
     })
+    return { patches: patches.filter((p) => Object.keys(p).length > 1), inserts }
+  }
+
+  // Tables that would be over capacity after Apply (e.g. two lists using the same table number)
+  const overCapacity = useMemo(() => {
+    const { patches, inserts } = plan()
+    const byId = new Map(patches.map((p) => [p.id, p]))
+    const count = new Map()
+    const owners = new Map()
+    const add = (g) => {
+      if (!g.table_id) return
+      count.set(g.table_id, (count.get(g.table_id) || 0) + 1)
+      if (!owners.has(g.table_id)) owners.set(g.table_id, new Set())
+      owners.get(g.table_id).add(g.list_owner || '—')
+    }
+    for (const g of guests) if (!removeSel.has(g.id)) add({ ...g, ...(byId.get(g.id) || {}) })
+    for (const g of inserts) add(g)
+    return tables.filter((t) => (count.get(t.id) || 0) > t.capacity)
+      .map((t) => ({ id: t.id, n: count.get(t.id), cap: t.capacity, owners: [...owners.get(t.id)].join(' + ') }))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [choices, addSel, dupAction, removeSel])
+
+  const apply = async () => {
+    setBusy(true)
+    const { patches, inserts } = plan()
     await run(async () => {
       // Snapshot first: if this fails, nothing is changed. Undo = restore this version in History.
       const versionId = await backend.createVersion(`Before import: ${batch.label}`, 'import')
@@ -188,15 +223,24 @@ function ReviewStep({ batch, records, onClose }) {
         <span className="muted"><b>{result.unchanged}</b> identical</span>
       </div>
 
+      {overCapacity.length > 0 && (
+        <div className="notice review-warn">
+          Over capacity after this import: {overCapacity.map((t) => `${t.id} (${t.n}/${t.cap}, ${t.owners})`).join(' · ')}.
+          {' '}After applying, open the table and use “Move to table…” for one group, or keep those seats in the review.
+        </div>
+      )}
       <div className="modal-body review-body">
         {tab === 'changed' && (
           <>
             <div className="row-between sticky-bar">
-              <span className="muted">For each difference choose what to keep. Seats already set in the app are kept by default, unless the sheet now fills that table with other people.</span>
+              <span className="muted">{result.replan
+                ? 'This sheet re-plans its tables, so its own guests take the sheet\'s tables by default (other lists and head-table guests keep their seats).'
+                : 'For each difference choose what to keep. Seats already set in the app are kept by default, unless the sheet now fills that table with other people.'}</span>
               <span className="btn-group">
                 <button className="btn btn-sm" onClick={() => setAll('app')}>Keep all app</button>
                 <button className="btn btn-sm" onClick={() => setAll('file')}>Use all file</button>
                 <button className="btn btn-sm" onClick={() => setAllTable('app')}>Keep all seats</button>
+                <button className="btn btn-sm" onClick={sheetSeats} title="Use this sheet's tables for its own guests (other lists and head-table guests keep their seats)">Seats from sheet</button>
               </span>
             </div>
             {result.changed.length === 0 && <div className="empty">No conflicts with what is already in the app.</div>}
