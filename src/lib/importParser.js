@@ -204,6 +204,11 @@ export function parseGuestRows(rows) {
     }
     // Not at the gala dinner: "Gala Dinner" = No, or "Members Meeting only". Stays on the guest list, never seated.
     rec.attending_dinner = rec.dinner === false || /members meeting only/i.test(category) ? false : true
+    // A note typed across the row ("VIP reception ONLY, not for dinner…" merged over all columns) is not a guest
+    if (rec.first_name && rec.first_name === rec.last_name && (rec.first_name === affiliationRaw || !affiliationRaw) && rec.first_name.length > 25) {
+      skipped++
+      continue
+    }
     // Skip rows that have nothing but a table code
     if (!rec.first_name && !rec.last_name && !rec.affiliation && !rec.email) {
       skipped++
