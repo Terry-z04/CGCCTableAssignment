@@ -129,7 +129,7 @@ export default function PlanPage({ onAddGuest, onEditGuest }) {
         </div>
         <div className="plan-canvas">
           <FloorPlan onOpenTable={setOpenTable} onDropIds={handleDrop} onMoveTable={moveTable} selectedTable={openTable} />
-          <div className="back-label">Back of room · Press &amp; AV risers</div>
+          <div className="back-label">Back of room · AV tech tables</div>
         </div>
         {tableMove && (() => {
           const fromList = stats.byTable.get(tableMove.from) || []
