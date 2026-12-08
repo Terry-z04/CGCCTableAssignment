@@ -22,6 +22,14 @@ export function RoleTag({ g }) {
   return <span className="role-tag" title={p.program_role}>{roleLabel(p.program_role)}</span>
 }
 
+/** How to address the guest at check-in ("Mayor Johnson"). */
+export function AddressTag({ g }) {
+  const { profileFor } = useData()
+  const a = profileFor(g)?.address_as
+  if (!a) return null
+  return <span className="addr-tag" title="How to address this guest">{a}</span>
+}
+
 /** Photo of the guest (if one was added), otherwise initials. */
 export function Avatar({ g, size = 32, always = false }) {
   const { profileFor } = useData()
@@ -52,6 +60,7 @@ export function ProfileEditor({ guest, name }) {
   const key = guestKey(name)
   const p = profileFor(name)
   const [role, setRole] = useState(p?.program_role || '')
+  const [addr, setAddr] = useState(p?.address_as || '')
   const [busy, setBusy] = useState(false)
   const fileRef = useRef(null)
   if (!key) return null
@@ -68,6 +77,10 @@ export function ProfileEditor({ guest, name }) {
     <div className="profile-edit">
       {p?.photo ? <img className="avatar avatar-zoom" src={p.photo} alt="" title="Click to enlarge" style={{ width: 72, height: 72 }} onClick={() => openPhoto(guest || name)} /> : <span className="avatar avatar-initials" style={{ width: 72, height: 72, fontSize: 26 }}>{display.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase()}</span>}
       <div className="profile-fields">
+        <label>Address as <span className="hint-inline">how to greet them at check-in, e.g. Mayor Johnson</span>
+          <input className="input" value={addr} onChange={(e) => setAddr(e.target.value)} onBlur={() => addr !== (p?.address_as || '') && save({ address_as: addr.trim() || null })}
+            placeholder="e.g. Consul General Wang" />
+        </label>
         <label>Program role <span className="hint-inline">speaker, MC, panelist, award… (shows a tag)</span>
           <input className="input" value={role} onChange={(e) => setRole(e.target.value)} onBlur={() => role !== (p?.program_role || '') && save({ program_role: role.trim() || null })}
             placeholder="e.g. Speaker — Opening remarks" />
@@ -106,6 +119,7 @@ export function PhotoViewer() {
         <img src={p.photo} alt={displayName(cur)} />
         <figcaption>
           <b>{displayName(cur)}</b>{cur.chinese_name && <span className="cn"> {cur.chinese_name}</span>}
+          {p.address_as && <div className="photo-addr">Address as: <b>{p.address_as}</b></div>}
           {p.program_role && <div className="photo-role">{p.program_role}</div>}
           <div className="photo-sub">
             {t ? `${tableTitle(t)}${cur.seat ? ` · seat ${cur.seat}` : ''}` : cur.attending_dinner === false ? 'Not at dinner' : 'Unseated'}

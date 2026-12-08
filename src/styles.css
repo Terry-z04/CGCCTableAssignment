@@ -398,3 +398,7 @@ form.modal label { display: flex; flex-direction: column; gap: 4px; font-size: 1
 .photo-view figcaption { margin-top: 10px; font-size: 16px; }
 .photo-role { margin-top: 4px; color: #53389e; font-weight: 600; font-size: 13.5px; }
 .photo-sub { margin-top: 2px; color: var(--muted, #667085); font-size: 13px; }
+.addr-tag { margin-left: 5px; display: inline-block; font-size: 11px; font-weight: 600; line-height: 1.5; padding: 0 6px; border-radius: 4px;
+  color: #054f31; background: #ecfdf3; border: 1px solid #6ce9a6; white-space: normal; max-width: 100%; cursor: help; }
+.addr-tag::before { content: 'Greet: '; font-weight: 400; opacity: .8; }
+.photo-addr { margin-top: 4px; font-size: 14px; color: #054f31; }

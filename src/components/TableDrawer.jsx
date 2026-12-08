@@ -4,7 +4,7 @@ import { tableTitle } from '../lib/layout.js'
 import { useData, displayName, affLabel, companyLine, isVip } from '../lib/store.jsx'
 import VipStar from './Vip.jsx'
 import OwnerTag, { HeadTag } from './Owner.jsx'
-import { Avatar, RoleTag } from './Profile.jsx'
+import { Avatar, RoleTag, AddressTag } from './Profile.jsx'
 import { startDrag, clearDrag, getDragIds } from '../lib/drag.js'
 
 export default function TableDrawer({ tableId, onClose, onEditGuest, onDropIds, onMoveTable }) {
@@ -85,6 +85,7 @@ export default function TableDrawer({ tableId, onClose, onEditGuest, onDropIds, 
               <OwnerTag owner={g.list_owner} />
               <HeadTag g={g} />
               <RoleTag g={g} />
+              <AddressTag g={g} />
               <span className="sub">{companyLine(g)}{g.category ? ` · ${g.category}` : ''}{g.pending ? ' · pending' : ''}</span>
             </button>
             <button className="icon-btn sm" title="Remove from table" onClick={() => assign([g.id], null)}>↩</button>

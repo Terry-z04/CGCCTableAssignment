@@ -169,6 +169,8 @@ create table if not exists public.guest_profiles (
   photo        text,          -- small JPEG as a data: URL (resized in the browser)
   updated_at   timestamptz not null default now()
 );
+-- How to greet the guest at check-in, e.g. "Mayor Johnson", "Consul General Wang".
+alter table public.guest_profiles add column if not exists address_as text;
 
 -- ─────────────────────────────────────────────────────────────
 -- Row Level Security on event data: team members only

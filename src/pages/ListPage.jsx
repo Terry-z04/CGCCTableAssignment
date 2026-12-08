@@ -3,7 +3,7 @@ import { tableTitle } from '../lib/layout.js'
 import { useData, displayName, affLabel, companyLine, isVip } from '../lib/store.jsx'
 import VipStar from '../components/Vip.jsx'
 import OwnerTag, { HeadTag } from '../components/Owner.jsx'
-import { Avatar, RoleTag } from '../components/Profile.jsx'
+import { Avatar, RoleTag, AddressTag } from '../components/Profile.jsx'
 import { downloadSeatingCsv } from '../lib/csv.js'
 import { downloadSeatingExcel } from '../lib/excel.js'
 
@@ -80,6 +80,7 @@ export default function ListPage({ onEditGuest }) {
                       <OwnerTag owner={g.list_owner} />
                       <HeadTag g={g} />
                       <RoleTag g={g} />
+                      <AddressTag g={g} />
                     </span>
                     <span className="aff">{companyLine(g)}</span>
                   </li>

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useData, displayName, affKey, affLabel, isVip, noDinner, isHeadTable } from '../lib/store.jsx'
 import VipStar from './Vip.jsx'
 import OwnerTag, { HeadTag } from './Owner.jsx'
-import { Avatar, RoleTag } from './Profile.jsx'
+import { Avatar, RoleTag, AddressTag } from './Profile.jsx'
 import { startDrag, clearDrag } from '../lib/drag.js'
 
 export default function GuestPanel({ onAddGuest, onEditGuest, onAssign }) {
@@ -147,6 +147,7 @@ export default function GuestPanel({ onAddGuest, onEditGuest, onAssign }) {
                     <OwnerTag owner={g.list_owner} />
                     <HeadTag g={g} />
                     <RoleTag g={g} />
+                    <AddressTag g={g} />
                     {g.pending && <span className="pill pill-pending" title="Pending confirmation">pending</span>}
                   </button>
                   {g.table_id ? <span className="chip">{g.table_id}</span>
