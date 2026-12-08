@@ -6,6 +6,7 @@ import PlanPage from './pages/PlanPage.jsx'
 import ListPage from './pages/ListPage.jsx'
 import CheckPage, { useIssueCount } from './pages/CheckPage.jsx'
 import GuestModal from './components/GuestModal.jsx'
+import { PhotoViewer } from './components/Profile.jsx'
 import ImportModal from './components/ImportModal.jsx'
 import AuthWall from './components/AuthWall.jsx'
 import ChangePasswordModal from './components/ChangePasswordModal.jsx'
@@ -79,6 +80,7 @@ function Shell({ session, account }) {
       </main>
 
       {guestModal && <GuestModal key={guestModal.id || 'new'} guest={guestModal.id ? guestModal : null} onClose={() => setGuestModal(null)} onOpenGuest={setGuestModal} />}
+      <PhotoViewer />
       {historyOpen && <HistoryModal onClose={() => setHistoryOpen(false)} />}
       {pwModal && <ChangePasswordModal onClose={() => setPwModal(false)} />}
       {importModal && <ImportModal batch={importModal.batch} onClose={() => { setImportModal(null); reload() }} />}

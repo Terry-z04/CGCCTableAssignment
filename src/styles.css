@@ -391,3 +391,10 @@ form.modal label { display: flex; flex-direction: column; gap: 4px; font-size: 1
 .card li .avatar { grid-row: span 2; align-self: center; }
 .card li:has(.seatno):has(.avatar) { grid-template-columns: auto auto 1fr; }
 .card li:has(.avatar) .aff { grid-column: -2 / -1; }
+.avatar-zoom { cursor: zoom-in; }
+.avatar-zoom:hover { box-shadow: 0 0 0 2px var(--gold, #c9a227); }
+.photo-view { margin: 0; background: #fff; border-radius: 14px; padding: 14px; width: min(400px, 100%); box-shadow: 0 20px 50px rgba(0,0,0,.3); cursor: zoom-out; text-align: center; }
+.photo-view img { display: block; width: 100%; max-height: calc(100vh - 220px); aspect-ratio: 1; object-fit: cover; object-position: center 20%; border-radius: 10px; background: #e4e7ec; }
+.photo-view figcaption { margin-top: 10px; font-size: 16px; }
+.photo-role { margin-top: 4px; color: #53389e; font-weight: 600; font-size: 13.5px; }
+.photo-sub { margin-top: 2px; color: var(--muted, #667085); font-size: 13px; }
