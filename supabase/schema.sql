@@ -160,6 +160,16 @@ revoke all on function public.set_my_name(text) from public;
 grant execute on function public.my_profile() to authenticated;
 grant execute on function public.set_my_name(text) to authenticated;
 
+-- Added Dec 2026: photo + program role (speaker, MC, award…) per person, keyed by name so they survive reloads.
+-- name_key = lower-case name without punctuation, e.g. "Alvin W. Graylin" → 'alvin w graylin'.
+create table if not exists public.guest_profiles (
+  name_key     text primary key,
+  display_name text,
+  program_role text,
+  photo        text,          -- small JPEG as a data: URL (resized in the browser)
+  updated_at   timestamptz not null default now()
+);
+
 -- ─────────────────────────────────────────────────────────────
 -- Row Level Security on event data: team members only
 -- ─────────────────────────────────────────────────────────────
@@ -168,11 +178,12 @@ alter table public.guests         enable row level security;
 alter table public.import_batches enable row level security;
 alter table public.import_rows    enable row level security;
 alter table public.seating_versions enable row level security;
+alter table public.guest_profiles enable row level security;
 
 do $$
 declare t text;
 begin
-  foreach t in array array['event_tables','guests','import_batches','import_rows','seating_versions'] loop
+  foreach t in array array['event_tables','guests','import_batches','import_rows','seating_versions','guest_profiles'] loop
     execute format('drop policy if exists "team full access" on public.%I', t);
     execute format('drop policy if exists "team members only" on public.%I', t);
     execute format('create policy "team members only" on public.%I for all to authenticated using (public.is_team_member()) with check (public.is_team_member())', t);
@@ -247,6 +258,7 @@ begin
   begin alter publication supabase_realtime add table public.guests;         exception when duplicate_object then null; end;
   begin alter publication supabase_realtime add table public.event_tables;   exception when duplicate_object then null; end;
   begin alter publication supabase_realtime add table public.import_batches; exception when duplicate_object then null; end;
+  begin alter publication supabase_realtime add table public.guest_profiles; exception when duplicate_object then null; end;
 end $$;
 
 -- ─────────────────────────────────────────────────────────────

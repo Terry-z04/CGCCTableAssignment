@@ -14,12 +14,12 @@ import { downloadSeatingExcel } from './lib/excel.js'
 import UserMenu from './components/UserMenu.jsx'
 
 function Shell({ session, account }) {
-  const { loading, error, batches, reload, guests, tables, missingColumns } = useData()
+  const { loading, error, batches, reload, guests, tables, missingColumns, profiles } = useData()
   const issueCount = useIssueCount()
   const [exporting, setExporting] = useState(false)
   const exportExcel = async () => {
     setExporting(true)
-    try { await downloadSeatingExcel(guests, tables) } catch (e) { alert('Excel export failed: ' + e.message) } finally { setExporting(false) }
+    try { await downloadSeatingExcel(guests, tables, undefined, profiles) } catch (e) { alert('Excel export failed: ' + e.message) } finally { setExporting(false) }
   }
   const [guestModal, setGuestModal] = useState(null) // {} for new, guest for edit
   const [importModal, setImportModal] = useState(null) // { batch? }

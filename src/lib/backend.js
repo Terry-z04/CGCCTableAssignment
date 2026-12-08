@@ -92,7 +92,13 @@ const sb = {
       supabase.from('import_batches').select('*').eq('status', 'pending').order('created_at', { ascending: false }),
     ])
     for (const r of [t, g, b]) if (r.error) throw r.error
-    return { tables: t.data, guests: g.data, batches: b.data }
+    // Photos / program roles live in their own table (kept across reloads). Missing table = schema not re-run yet.
+    const pr = await supabase.from('guest_profiles').select('*')
+    return { tables: t.data, guests: g.data, batches: b.data, profiles: pr.error ? [] : pr.data, profilesMissing: !!pr.error }
+  },
+  async saveProfile(profile) {
+    const { error } = await supabase.from('guest_profiles').upsert({ ...profile, updated_at: new Date().toISOString() })
+    if (error) throw error
   },
   async updateGuests(patches) {
     const results = await Promise.all(
@@ -176,6 +182,7 @@ const sb = {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'guests' }, onChange)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'event_tables' }, onChange)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'import_batches' }, onChange)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'guest_profiles' }, onChange)
       .subscribe()
     return () => supabase.removeChannel(ch)
   },
@@ -210,7 +217,14 @@ const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Math.random().toStr
 const local = {
   async load() {
     const db = readLocal()
-    return { tables: db.tables, guests: db.guests, batches: db.batches.filter((b) => b.status === 'pending') }
+    return { tables: db.tables, guests: db.guests, batches: db.batches.filter((b) => b.status === 'pending'), profiles: db.profiles || [] }
+  },
+  async saveProfile(profile) {
+    const db = readLocal()
+    const list = (db.profiles || []).filter((p) => p.name_key !== profile.name_key)
+    const prev = (db.profiles || []).find((p) => p.name_key === profile.name_key) || {}
+    db.profiles = [...list, { ...prev, ...profile }]
+    writeLocal(db)
   },
   async updateGuests(patches) {
     const db = readLocal()

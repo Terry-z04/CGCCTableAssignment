@@ -4,6 +4,7 @@ import VipStar from './Vip.jsx'
 import OwnerTag, { HeadTag } from './Owner.jsx'
 import { useData, displayName, affLabel } from '../lib/store.jsx'
 import { findSimilarGuests, findTbdSeats, normName } from '../lib/similar.js'
+import { ProfileEditor } from './Profile.jsx'
 
 const EMPTY = {
   first_name: '', last_name: '', chinese_name: '', affiliation: '', job_title: '', email: '', phone: '',
@@ -150,6 +151,12 @@ export default function GuestModal({ guest, onClose, onOpenGuest }) {
           <label title="From the VIP list that sits at the head tables (L1, L2)"><input type="checkbox" checked={!!f.head_table} onChange={set('head_table')} /> Head table guest</label>
           <label><input type="checkbox" checked={!!f.members_meeting} onChange={set('members_meeting')} /> Members meeting</label>
         </div>
+        {!isNew && (guest.first_name || guest.last_name) && (
+          <fieldset className="profile-box">
+            <legend>Program &amp; photo</legend>
+            <ProfileEditor guest={guest} name={guest} />
+          </fieldset>
+        )}
         <div className="modal-foot">
           {!isNew && (
             <button type="button" className="btn btn-danger-ghost" onClick={async () => {

@@ -45,7 +45,7 @@ export const tableTitle = (t) => (t.kind === 'long' ? (t.label || t.id).replace(
 
 /** Display order used in lists: P1–P14, long tables, then 15–46. */
 export function tableSortKey(t) {
-  if (t.kind === 'long' || /^L/.test(t.id)) return 100 + parseInt(t.id.slice(1), 10)
+  if (t.kind === 'long' || /^L/.test(t.id)) return -100 + parseInt(t.id.slice(1), 10) // head tables first
   const n = t.number ?? parseInt(String(t.id).replace(/\D/g, ''), 10)
   return n <= 14 ? n : 200 + n
 }

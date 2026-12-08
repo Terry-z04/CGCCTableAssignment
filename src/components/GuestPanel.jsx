@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useData, displayName, affKey, affLabel, isVip, noDinner, isHeadTable } from '../lib/store.jsx'
 import VipStar from './Vip.jsx'
 import OwnerTag, { HeadTag } from './Owner.jsx'
+import { Avatar, RoleTag } from './Profile.jsx'
 import { startDrag, clearDrag } from '../lib/drag.js'
 
 export default function GuestPanel({ onAddGuest, onEditGuest, onAssign }) {
@@ -137,6 +138,7 @@ export default function GuestPanel({ onAddGuest, onEditGuest, onAssign }) {
                   onDragStart={(e) => { const ids = dragIdsFor(g); startDrag(e, ids, ids.length > 1 ? `${ids.length} guests` : displayName(g)) }}
                   onDragEnd={(e) => { clearDrag(); if (e.dataTransfer.dropEffect !== 'none' && selected.has(g.id)) setSelected(new Set()) }}>
                   <input type="checkbox" checked={selected.has(g.id)} onChange={() => toggle(g.id)} aria-label={`Select ${displayName(g)}`} />
+                  <Avatar g={g} size={24} />
                   <button className="guest-name" onClick={() => onEditGuest(g)} title="Edit guest">
                     <span className={!g.first_name && !g.last_name ? 'tbd' : ''}>{displayName(g)}</span>
                     <VipStar g={g} />
@@ -144,6 +146,7 @@ export default function GuestPanel({ onAddGuest, onEditGuest, onAssign }) {
                     {g.original_company && <span className="orig" title="Original company">{g.original_company}</span>}
                     <OwnerTag owner={g.list_owner} />
                     <HeadTag g={g} />
+                    <RoleTag g={g} />
                     {g.pending && <span className="pill pill-pending" title="Pending confirmation">pending</span>}
                   </button>
                   {g.table_id ? <span className="chip">{g.table_id}</span>

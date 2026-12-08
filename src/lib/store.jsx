@@ -7,8 +7,9 @@ export const displayName = (g) => {
   return n || 'TBD'
 }
 export const isPlaceholder = (g) => !g.first_name && !g.last_name
-import { affKey, affLabel, isTbdAffiliation, TBD_AFFILIATION } from './names.js'
-export { affKey, affLabel, isTbdAffiliation, TBD_AFFILIATION }
+import { affKey, affLabel, isTbdAffiliation, TBD_AFFILIATION, personKey } from './names.js'
+export { affKey, affLabel, isTbdAffiliation, TBD_AFFILIATION, personKey }
+export const guestKey = (g) => personKey(g.first_name, g.last_name)
 /** "BDO (Taft Law)" when the guest's own company differs from the hosting affiliation. */
 export const companyLine = (g) =>
   g.original_company && g.original_company.trim().toLowerCase() !== (g.affiliation || '').trim().toLowerCase()
@@ -64,6 +65,8 @@ export function DataProvider({ children }) {
   const [tables, setTables] = useState([])
   const [guests, setGuests] = useState([])
   const [batches, setBatches] = useState([])
+  const [profiles, setProfiles] = useState([])
+  const [profilesMissing, setProfilesMissing] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const reloadTimer = useRef(null)
@@ -74,6 +77,8 @@ export function DataProvider({ children }) {
       setTables(d.tables.slice().sort((a, b) => tableSortKey(a) - tableSortKey(b)))
       setGuests(d.guests)
       setBatches(d.batches)
+      setProfiles(d.profiles || [])
+      setProfilesMissing(!!d.profilesMissing)
       setError(null)
     } catch (e) {
       setError(e.message || String(e))
@@ -161,7 +166,16 @@ export function DataProvider({ children }) {
     return g ? ['original_company', 'list_owner', 'attending_dinner', 'head_table'].filter((c) => !(c in g)) : []
   }, [guests])
 
+  // Photo + program role (speaker, MC, award…) by person, kept across reloads
+  const profileByKey = useMemo(() => new Map(profiles.map((p) => [p.name_key, p])), [profiles])
+  const profileFor = useCallback((g) => (g ? profileByKey.get(guestKey(g)) || null : null), [profileByKey])
+  const saveProfile = useCallback((profile) => {
+    setProfiles((prev) => [...prev.filter((p) => p.name_key !== profile.name_key), { ...(prev.find((p) => p.name_key === profile.name_key) || {}), ...profile }])
+    return run(() => backend.saveProfile(profile))
+  }, [run])
+
   const value = {
+    profiles, profileFor, saveProfile, profilesMissing,
     missingColumns, tables, guests, batches, loading, error, reload, tableById, stats,
     assign, assignMany, updateMany, addGuest, updateGuest, deleteGuests, updateTable, run,
   }

@@ -4,6 +4,7 @@ import { tableTitle } from '../lib/layout.js'
 import { useData, displayName, affLabel, companyLine, isVip } from '../lib/store.jsx'
 import VipStar from './Vip.jsx'
 import OwnerTag, { HeadTag } from './Owner.jsx'
+import { Avatar, RoleTag } from './Profile.jsx'
 import { startDrag, clearDrag, getDragIds } from '../lib/drag.js'
 
 export default function TableDrawer({ tableId, onClose, onEditGuest, onDropIds, onMoveTable }) {
@@ -25,6 +26,7 @@ export default function TableDrawer({ tableId, onClose, onEditGuest, onDropIds, 
 
   if (!table) return null
   const left = table.capacity - list.length
+  const isHeadTbl = table.kind === 'long' || /^L/.test(table.id)
   const companies = [...new Set(list.map((g) => affLabel(g.affiliation)))]
   const vips = list.filter(isVip).length
   const ids = list.map((g) => g.id)
@@ -75,12 +77,14 @@ export default function TableDrawer({ tableId, onClose, onEditGuest, onDropIds, 
             onDragEnd={(e) => { clearDrag(); if (e.dataTransfer.dropEffect !== 'none' && sel.has(g.id)) setSel(new Set()) }}>
             <input type="checkbox" checked={sel.has(g.id)} onChange={() => toggle(g.id)} aria-label={`Select ${displayName(g)}`} />
             <span className="seatno">{g.seat ?? '–'}</span>
+            <Avatar g={g} size={34} always={isHeadTbl} />
             <button className="guest-name" onClick={() => onEditGuest(g)}>
               <span className={!g.first_name && !g.last_name ? 'tbd' : ''}>{displayName(g)}</span>
               <VipStar g={g} />
               {g.chinese_name && <span className="cn">{g.chinese_name}</span>}
               <OwnerTag owner={g.list_owner} />
               <HeadTag g={g} />
+              <RoleTag g={g} />
               <span className="sub">{companyLine(g)}{g.category ? ` · ${g.category}` : ''}{g.pending ? ' · pending' : ''}</span>
             </button>
             <button className="icon-btn sm" title="Remove from table" onClick={() => assign([g.id], null)}>↩</button>
