@@ -210,7 +210,8 @@ export function parseGuestRows(rows) {
       continue
     }
     // Skip rows that have nothing but a table code
-    if (!rec.first_name && !rec.last_name && !rec.affiliation && !rec.email) {
+    // (a total typed at the bottom, e.g. "276" in the Email column, is not a guest either)
+    if (!rec.first_name && !rec.last_name && !rec.affiliation && !/@/.test(rec.email || '')) {
       skipped++
       continue
     }
