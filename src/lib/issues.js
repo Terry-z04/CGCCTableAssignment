@@ -62,6 +62,14 @@ export function findSeatingIssues(guests, tables) {
   const headAway = guests.filter((g) => g.head_table && g.attending_dinner !== false && !isHead(g.table_id))
   const notTagged = guests.filter((g) => isHead(g.table_id) && !g.head_table)
   const unseated = guests.filter((g) => !g.table_id && g.attending_dinner !== false)
+  // Seats held for someone's guest ("Guest of Xin He"): the guest's name is still to come
+  const nameKey = (g) => [g.first_name, g.last_name].filter(Boolean).join(' ').trim().toLowerCase()
+  const held = guests.filter((g) => /^guest of /i.test(nameKey(g))).map((g) => {
+    const host = nameKey(g).replace(/^guest of /, '')
+    const hostG = guests.find((x) => x !== g && nameKey(x) === host)
+    const where = hostG ? (hostG.table_id ? `${hostG.table_id}${hostG.seat ? `-${hostG.seat}` : ''}` : 'unseated') : 'not on the list'
+    return { text: `${g.table_id || 'unseated'}${g.seat ? `-${g.seat}` : ''} held for ${host.replace(/\b\w/g, (c) => c.toUpperCase())}'s guest — ${host.replace(/\b\w/g, (c) => c.toUpperCase())} sits at ${where}`, guests: hostG ? [g, hostG] : [g] }
+  })
 
   return [
     { kind: 'over', title: 'Tables over capacity', help: 'More guests than seats.', items: over },
@@ -70,6 +78,7 @@ export function findSeatingIssues(guests, tables) {
     { kind: 'unknown', title: 'Unknown table', help: 'Seated at a table that is not on the floor plan.', items: unknownTable.map((g) => ({ text: g.table_id, guests: [g] })) },
     { kind: 'head', title: 'Head-table guests not at the head tables', help: 'Tagged “Head table” but not seated at L1 / L2.', items: headAway.map((g) => ({ text: g.table_id || 'unseated', guests: [g] })) },
     { kind: 'untagged', title: 'At a head table without the “Head table” tag', help: 'Fine if intended; otherwise move them or add the tag.', items: notTagged.map((g) => ({ text: g.table_id, guests: [g] })) },
+    { kind: 'held', title: 'Seats held for a guest (name to come)', help: 'The host sits elsewhere (e.g. the head table); this seat is kept for their guest. Open the seat and type the guest’s name when you have it.', items: held },
     { kind: 'unseated', title: 'Unseated (attending the dinner)', help: 'On the guest list, attending, but no table yet.', items: unseated.map((g) => ({ text: '', guests: [g] })) },
   ]
 }
